@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { BooksController } from './books/books.controller.js';
 import { BooksService } from './books/books.service.js';
 import { env } from './config/env.js';
+import { DumpModule } from './dump/dump.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MeController } from './me/me.controller.js';
 import { OnboardingModule } from './onboarding/onboarding.module.js';
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaModule,
     AuthModule,
     OnboardingModule,
+    DumpModule,
   ],
   controllers: [MeController, HealthController, BooksController],
   providers: [BooksService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -295,3 +295,20 @@ export function readRoutinesSettings(value: unknown): RoutinesSettings {
   const parsed = routinesSettingsSchema.safeParse(value ?? {});
   return parsed.success ? parsed.data : { suggestedHabits: [], habits: [] };
 }
+
+/** Devise par défaut selon la langue et le fuseau (module Budget). */
+export function defaultCurrency(locale: string, timeZone: string): Currency {
+  if (timeZone === 'Europe/London') return 'GBP';
+  if (timeZone === 'Europe/Zurich') return 'CHF';
+  if (locale === 'en' && timeZone.startsWith('America/')) {
+    return timeZone === 'America/Toronto' || timeZone === 'America/Vancouver'
+      ? 'CAD'
+      : 'USD';
+  }
+  return 'EUR';
+}
+
+export function readBudgetCurrency(settings: unknown): Currency | null {
+  const parsed = z.object({ currency: z.enum(CURRENCIES) }).safeParse(settings);
+  return parsed.success ? parsed.data.currency : null;
+}

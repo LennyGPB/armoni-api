@@ -1,7 +1,21 @@
-import { Controller, Get, NotFoundException } from '@nestjs/common';
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Put,
+} from '@nestjs/common';
+import { z } from 'zod';
 
 import { CurrentUserId } from '../common/current-user.decorator.js';
+import { MODULE_KEYS, type ModuleKey } from '../modules/registry.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+
+const moduleKeySchema = z.enum(MODULE_KEYS);
+const toggleSchema = z.strictObject({ enabled: z.boolean() });
 
 @Controller('me')
 export class MeController {
@@ -26,5 +40,26 @@ export class MeController {
     if (!user) throw new NotFoundException();
     const { onboardedAt, ...rest } = user;
     return { ...rest, onboarded: onboardedAt !== null };
+  }
+
+  /** Active / désactive un module (ex. proposé par le dump). Au moins un module reste actif. */
+  @Put('modules/:key')
+  @HttpCode(204)
+  async toggleModule(
+    @CurrentUserId() userId: string,
+    @Param('key', { schema: moduleKeySchema }) key: ModuleKey,
+    @Body({ schema: toggleSchema }) body: z.infer<typeof toggleSchema>,
+  ) {
+    if (!body.enabled) {
+      const others = await this.prisma.userModule.count({
+        where: { userId, enabled: true, key: { not: key } },
+      });
+      if (others === 0) throw new ConflictException('last_module');
+    }
+    await this.prisma.userModule.upsert({
+      where: { userId_key: { userId, key } },
+      create: { userId, key, enabled: body.enabled },
+      update: { enabled: body.enabled },
+    });
   }
 }

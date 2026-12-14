@@ -111,3 +111,10 @@ export function defaultDailyTimes(chronotype: string | null | undefined): {
     return { briefTime: '09:00', checkinTime: '23:30' };
   return { briefTime: '08:00', checkinTime: '22:30' };
 }
+
+export function isKnownOption<T extends string>(
+  options: readonly T[],
+  value: string,
+): value is T {
+  return (options as readonly string[]).includes(value);
+}

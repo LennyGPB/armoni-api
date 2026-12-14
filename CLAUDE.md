@@ -26,6 +26,10 @@ Routes : POST /auth/sign-up, /auth/sign-in, /auth/google, /auth/apple (501 tant 
 GET /onboarding (état pour reprendre), POST /onboarding/step {step, data, nextStep} (data validé par le schéma de l'étape), /onboarding/goto, /onboarding/generate (portrait IA : 4/min + AI_PROFILE_DAILY_LIMIT par 24 h), /onboarding/finish {keptHabits} ; GET /books/search?q=.
 Domaine porté de fluid-web : src/modules/registry.ts, src/profile/*, src/ai/* (libellés EN du contexte : src/ai/labels-en.ts). Garder ces copies synchronisées avec fluid-web.
 
+## Dump
+POST /dump {text, timeZone?} → actions proposées (6/min + 30 par heure), POST /dump/:id/confirm {actions} (revalidées, exécutées en une transaction), POST /dump/:id/cancel ; PUT /me/modules/:key {enabled}.
+Logique copiée de fluid-web (imports réécrits, `.js`) : src/dump/* (lib/ai/dump), src/modules/<module>/* (services + dump/), src/daily/*, src/profile/apply.ts. Le client Prisma global de ce code est `src/prisma/client.ts` (même instance que PrismaService). Résumés traduits : src/dump/summary-messages.ts + src/common/icu.ts.
+
 ## Base de données
 **Même base Neon et même schéma que fluid-web.** Les migrations de prisma/migrations sont une copie de celles de fluid-web.
 - Jamais `prisma migrate reset` ni `db push` : ça toucherait les données de fluid-web.

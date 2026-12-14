@@ -31,7 +31,7 @@ import { isProfileSection, ProfileService } from './profile.service.js';
 const invalid = () => new BadRequestException('invalid');
 
 /** Code HTTP par erreur IA : l'app affiche « Réessayer » dans tous les cas. */
-const AI_STATUS: Record<AiError['code'], number> = {
+export const AI_STATUS: Record<AiError['code'], number> = {
   timeout: HttpStatus.GATEWAY_TIMEOUT,
   rate_limited: HttpStatus.SERVICE_UNAVAILABLE,
   overloaded: HttpStatus.SERVICE_UNAVAILABLE,
