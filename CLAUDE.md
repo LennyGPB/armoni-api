@@ -38,6 +38,7 @@ Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), sr
 - `POST /rpc/:namespace/:action {args}` (src/rpc) : exécute telles quelles les server actions de fluid-web copiées dans src/actions/* et src/modules/*/actions.ts. Liste blanche : src/rpc/rpc.registry.ts (actions IA en plus : 10/min). Les actions valident elles-mêmes leurs entrées (Zod) et renvoient `{ok:false}` au lieu de lever.
 - Shims Next (src/rpc/next.ts) : `auth()` lit l'utilisateur via AsyncLocalStorage (`runAsUser`), `getLocale()`, `revalidatePath`/`cookies` sans effet.
 - Lectures des écrans : `GET /views/...` (src/views, un contrôleur par domaine : cards, routines, reading, budget, sport, food, travel, review). Toujours filtrer par userId.
+- Mon cerveau : POST /brain/ask {conversationId|null, question} (réponse d'un bloc, 10/min + 40 questions/jour ; en cas d'échec IA la question est retirée), GET /views/brain, /views/brain/:id, /views/dumps.
 - Copié de fluid-web aussi : src/progress, src/brain, src/review (revue de la semaine), src/common/{rate-limit,in-flight,category-labels}.ts.
 
 ## Base de données

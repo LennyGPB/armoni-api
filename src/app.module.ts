@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { BooksController } from './books/books.controller.js';
 import { BooksService } from './books/books.service.js';
 import { env } from './config/env.js';
+import { BrainModule } from './brain/brain.module.js';
 import { DumpModule } from './dump/dump.module.js';
 import { HomeModule } from './home/home.module.js';
 import { RpcModule } from './rpc/rpc.module.js';
@@ -27,6 +28,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AuthModule,
     OnboardingModule,
     DumpModule,
+    BrainModule,
     HomeModule,
     RpcModule,
     ViewsModule,

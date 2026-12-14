@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { BrainViews } from './brain.views.js';
 import { BudgetViews } from './budget.views.js';
 import { CardsViews } from './cards.views.js';
 import { FoodViews } from './food.views.js';
@@ -20,6 +21,7 @@ import { TravelViews } from './travel.views.js';
     FoodViews,
     TravelViews,
     ReviewViews,
+    BrainViews,
   ],
 })
 export class ViewsModule {}
