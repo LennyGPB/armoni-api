@@ -1,4 +1,10 @@
 import type { ModuleAction } from '../dump/schemas.js';
+import { readingBriefSection } from './reading/brief.js';
+import { routinesBriefSection } from './routines/brief.js';
+import { sportBriefSection } from './sport/brief.js';
+import { budgetBriefSection } from './budget/brief.js';
+import { foodBriefSection } from './food/brief.js';
+import { travelBriefSection } from './travel/brief.js';
 import { enrichBudgetActions } from './budget/dump/enrich.js';
 import { budgetDumpTools } from './budget/dump/execute.js';
 import { foodDumpTools } from './food/dump/execute.js';
@@ -15,7 +21,7 @@ import type { ModuleDumpTool, ModuleServerDefinition } from './types.js';
 
 /**
  * Registre SERVEUR des modules (miroir de fluid-web/src/modules/registry.server.ts) :
- * pour l'instant, la partie Dump (exécution des outils, enrichissement).
+ * Dump (exécution des outils, enrichissement) et section du brief du matin.
  */
 export const MODULE_SERVER: Partial<Record<ModuleKey, ModuleServerDefinition>> =
   {
@@ -23,27 +29,36 @@ export const MODULE_SERVER: Partial<Record<ModuleKey, ModuleServerDefinition>> =
       key: 'READING',
       dumpTools: readingDumpTools,
       enrichDump: enrichReadingActions,
+      briefSection: readingBriefSection,
     },
     ROUTINES: {
       key: 'ROUTINES',
       dumpTools: routinesDumpTools,
       enrichDump: enrichRoutinesActions,
+      briefSection: routinesBriefSection,
     },
     SPORT: {
       key: 'SPORT',
       dumpTools: sportDumpTools,
       enrichDump: enrichSportActions,
+      briefSection: sportBriefSection,
     },
     BUDGET: {
       key: 'BUDGET',
       dumpTools: budgetDumpTools,
       enrichDump: enrichBudgetActions,
+      briefSection: budgetBriefSection,
     },
-    FOOD: { key: 'FOOD', dumpTools: foodDumpTools },
+    FOOD: {
+      key: 'FOOD',
+      dumpTools: foodDumpTools,
+      briefSection: foodBriefSection,
+    },
     TRAVEL: {
       key: 'TRAVEL',
       dumpTools: travelDumpTools,
       enrichDump: enrichTravelActions,
+      briefSection: travelBriefSection,
     },
   };
 

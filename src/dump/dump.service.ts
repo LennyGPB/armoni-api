@@ -10,7 +10,8 @@ import {
 import { classifyAiError } from '../ai/ai.js';
 import { recordAiCall } from '../ai/calls.js';
 import { getUserContext } from '../ai/context.js';
-import { isLocale, isTimeZone } from '../common/locale.js';
+import { isLocale } from '../common/locale.js';
+import { rememberTimeZone } from '../common/time-zone.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MODULE_SERVER, moduleToolFor } from '../modules/registry.server.js';
 import { AI_STATUS } from '../onboarding/onboarding.service.js';
@@ -60,15 +61,6 @@ export class DumpService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Fuseau de l'appareil : enregistré la première fois (celui choisi dans le profil fait foi). */
-  private async rememberTimeZone(userId: string, timeZone: string | undefined) {
-    if (!timeZone || !isTimeZone(timeZone)) return;
-    await this.prisma.user.updateMany({
-      where: { id: userId, timeZone: null },
-      data: { timeZone },
-    });
-  }
-
   async create(
     userId: string,
     input: string,
@@ -82,7 +74,7 @@ export class DumpService {
       throw new HttpException('quota', HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    await this.rememberTimeZone(userId, timeZone);
+    await rememberTimeZone(userId, timeZone);
     const context = await getUserContext(userId);
     const { locale } = context;
 

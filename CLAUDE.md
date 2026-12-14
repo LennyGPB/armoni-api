@@ -30,6 +30,10 @@ Domaine porté de fluid-web : src/modules/registry.ts, src/profile/*, src/ai/* (
 POST /dump {text, timeZone?} → actions proposées (6/min + 30 par heure), POST /dump/:id/confirm {actions} (revalidées, exécutées en une transaction), POST /dump/:id/cancel ; PUT /me/modules/:key {enabled}.
 Logique copiée de fluid-web (imports réécrits, `.js`) : src/dump/* (lib/ai/dump), src/modules/<module>/* (services + dump/), src/daily/*, src/profile/apply.ts. Le client Prisma global de ce code est `src/prisma/client.ts` (même instance que PrismaService). Résumés traduits : src/dump/summary-messages.ts + src/common/icu.ts.
 
+## Accueil
+GET /home?tz= (programme du jour, étapes du check-in), GET /home/brief (brief IA, 1 par jour, texte de secours si IA indisponible), POST /home/brief/:id/read ; POST /tasks/:id/status {status}, /tasks/:id/postpone ; POST /habits/:id/today {done} ; POST /checkin (idempotent par jour), /checkin/:id/dump {dumpId}.
+Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), src/brief/* (lib/ai/brief), src/modules/<module>/brief.ts. Pas encore : faits de progression (phase 7), couleur de couverture calculée (sharp non installé).
+
 ## Base de données
 **Même base Neon et même schéma que fluid-web.** Les migrations de prisma/migrations sont une copie de celles de fluid-web.
 - Jamais `prisma migrate reset` ni `db push` : ça toucherait les données de fluid-web.
