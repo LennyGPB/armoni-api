@@ -23,6 +23,7 @@ import {
 } from '../modules/routines/service.js';
 import { getWeek } from '../modules/sport/service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { pendingReviewWeek } from '../review/service.js';
 
 /**
  * Accueil (miroir de fluid-web/src/app/(app)/page.tsx) : le programme du jour (rapide, sans IA)
@@ -89,7 +90,7 @@ export class HomeService {
 
   async today(userId: string) {
     const clock = await getUserClock(userId);
-    const [modules, tasks, overdue, checkin] = await Promise.all([
+    const [modules, tasks, overdue, checkin, reviewWeek] = await Promise.all([
       this.prisma.userModule.findMany({
         where: { userId, enabled: true },
         select: { key: true },
@@ -98,6 +99,7 @@ export class HomeService {
       getDayTasks(userId, clock.today, clock.timeZone),
       getOverdueTasks(userId, clock.today, clock.timeZone, 3),
       getCheckinData(clock),
+      pendingReviewWeek(userId),
     ]);
     const enabled = modules.map((module) => module.key);
     const [habitViews, sport] = await Promise.all([
@@ -136,6 +138,8 @@ export class HomeService {
         !checkin.done &&
         isAfterLocalTime(new Date(), clock.timeZone, clock.checkinTime),
       checkin,
+      /** Bilan de la semaine à faire (dimanche soir → lundi soir), sinon null. */
+      reviewWeek,
       tasks: tasks.filter((task) => task.status !== 'SKIPPED'),
       overdue,
       habits,

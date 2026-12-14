@@ -4,6 +4,7 @@ import { BudgetViews } from './budget.views.js';
 import { CardsViews } from './cards.views.js';
 import { FoodViews } from './food.views.js';
 import { ReadingViews } from './reading.views.js';
+import { ReviewViews } from './review.views.js';
 import { RoutinesViews } from './routines.views.js';
 import { SportViews } from './sport.views.js';
 import { TravelViews } from './travel.views.js';
@@ -18,6 +19,7 @@ import { TravelViews } from './travel.views.js';
     SportViews,
     FoodViews,
     TravelViews,
+    ReviewViews,
   ],
 })
 export class ViewsModule {}

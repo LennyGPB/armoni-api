@@ -32,7 +32,13 @@ Logique copiée de fluid-web (imports réécrits, `.js`) : src/dump/* (lib/ai/du
 
 ## Accueil
 GET /home?tz= (programme du jour, étapes du check-in), GET /home/brief (brief IA, 1 par jour, texte de secours si IA indisponible), POST /home/brief/:id/read ; POST /tasks/:id/status {status}, /tasks/:id/postpone ; POST /habits/:id/today {done} ; POST /checkin (idempotent par jour), /checkin/:id/dump {dumpId}.
-Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), src/brief/* (lib/ai/brief), src/modules/<module>/brief.ts. Pas encore : faits de progression (phase 7), couleur de couverture calculée (sharp non installé).
+Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), src/brief/* (lib/ai/brief), src/modules/<module>/brief.ts. Pas encore : couleur de couverture calculée (sharp non installé). `reviewWeek` dans /home = lundi de la semaine dont la revue attend.
+
+## Actions (RPC) et lectures
+- `POST /rpc/:namespace/:action {args}` (src/rpc) : exécute telles quelles les server actions de fluid-web copiées dans src/actions/* et src/modules/*/actions.ts. Liste blanche : src/rpc/rpc.registry.ts (actions IA en plus : 10/min). Les actions valident elles-mêmes leurs entrées (Zod) et renvoient `{ok:false}` au lieu de lever.
+- Shims Next (src/rpc/next.ts) : `auth()` lit l'utilisateur via AsyncLocalStorage (`runAsUser`), `getLocale()`, `revalidatePath`/`cookies` sans effet.
+- Lectures des écrans : `GET /views/...` (src/views, un contrôleur par domaine : cards, routines, reading, budget, sport, food, travel, review). Toujours filtrer par userId.
+- Copié de fluid-web aussi : src/progress, src/brain, src/review (revue de la semaine), src/common/{rate-limit,in-flight,category-labels}.ts.
 
 ## Base de données
 **Même base Neon et même schéma que fluid-web.** Les migrations de prisma/migrations sont une copie de celles de fluid-web.
