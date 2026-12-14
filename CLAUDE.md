@@ -11,13 +11,24 @@ Voir FLUID.md (vision, dump IA, modules, gamification). Version web de référen
 ## Stack
 NestJS (strict, ESM : imports relatifs en `.js`), Prisma 7 + Neon (client généré dans src/generated/prisma, adapter-pg, PrismaModule global). Clés IA côté serveur uniquement. App mobile : ../armoni-app. Déploiement prévu sur Railway (à la fin).
 
+## Sécurité (à respecter partout)
+- Guard JWT global : toute route exige un jeton, sauf `@Public()`. L'id vient de `@CurrentUserId()` ; toujours filtrer par `userId`.
+- DTO = schémas Zod stricts (`z.strictObject`) passés à `@Body({ schema })` / `@Query({ schema })`.
+- Rate limit global (ThrottlerGuard) + `@Throttle` plus strict sur auth et IA.
+- Jamais de hash de mot de passe ni de secret dans une réponse ou un log.
+- Config validée au démarrage dans src/config/env.ts (ajouter chaque nouvelle variable au schéma).
+
+## Auth
+Accès JWT 15 min (HS256) + refresh opaque 60 j, haché dans la table Session (préfixe `mobile:`), à usage unique.
+Routes : POST /auth/sign-up, /auth/sign-in, /auth/google, /auth/apple (501 tant que APPLE_BUNDLE_ID est vide), /auth/refresh, /auth/sign-out, /auth/sign-out-all ; GET /me ; GET /health.
+
 ## Base de données
 **Même base Neon et même schéma que fluid-web.** Les migrations de prisma/migrations sont une copie de celles de fluid-web.
 - Jamais `prisma migrate reset` ni `db push` : ça toucherait les données de fluid-web.
 - Toute nouvelle migration doit être faite d'un seul côté et recopiée dans l'autre projet.
 
 ## Commandes
-- npm run start:dev / npm run build / npm test
+- npm run start:dev / npm run build / npm test / npm run test:e2e
 - npx oxlint src/ test/ (le lint type-aware `npm run lint` plante sous Windows)
 - npx prisma migrate status / npx prisma generate
 - npx nest g resource <nom> pour un nouveau module
