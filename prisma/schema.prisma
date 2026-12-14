@@ -1,0 +1,1138 @@
+// FLUID — schéma Prisma
+// Même base Neon et même schéma que fluid-web : toute migration se fait d'un seul côté à la fois.
+// Les URLs de connexion sont dans prisma.config.ts (CLI) et src/prisma/prisma.service.ts (runtime).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  fr
+  en
+}
+
+enum Theme {
+  dark
+  light
+  system
+}
+
+// ─── Auth.js ────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  /// Mot de passe (scrypt), pour la connexion email + mot de passe. Null : Google / lien magique.
+  passwordHash  String?
+
+  // Préférences FLUID
+  locale      Locale    @default(fr)
+  theme       Theme     @default(system)
+  onboardedAt DateTime?
+  /// Fuseau IANA détecté dans le navigateur (ex. "Europe/Paris").
+  timeZone    String?
+
+  accounts            Account[]
+  sessions            Session[]
+  dumps               Dump[]
+  items               Item[]
+  profile             UserProfile?
+  modules             UserModule[]
+  profileSuggestions  ProfileSuggestion[]
+  aiCalls             AiCall[]
+  userBooks           UserBook[]
+  bookNotes           BookNote[]
+  bookRecommendations BookRecommendation[]
+  briefs              Brief[]
+  checkins            Checkin[]
+  habits              Habit[]
+  habitChecks         HabitCheck[]
+  workoutPlans        WorkoutPlan[]
+  workouts            Workout[]
+  expenses            Expense[]
+  budgetEnvelopes     BudgetEnvelope[]
+  subscriptions       Subscription[]
+  savingsGoals        SavingsGoal[]
+  merchantCategories  MerchantCategory[]
+  mealPlans           MealPlan[]
+  shoppingItems       ShoppingListItem[]
+  favoriteRecipes     FavoriteRecipe[]
+  trips               Trip[]
+  xpEvents            XpEvent[]
+  progress            UserProgress?
+  badges              UserBadge[]
+  quests              Quest[]
+  brainConversations  BrainConversation[]
+  weeklyReviews       WeeklyReview[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ─── Cœur IA : dump → actions proposées → items ─────────────
+
+enum ModuleKey {
+  READING
+  FOOD
+  TRAVEL
+  SPORT
+  ROUTINES
+  BUDGET
+}
+
+enum ItemType {
+  TASK
+  NOTE
+  EXPENSE
+  SHOPPING_ITEM
+  READING_LOG
+  WORKOUT_LOG
+  MEAL
+  HABIT_CHECK
+  TRIP_IDEA
+}
+
+enum DumpInputType {
+  TEXT
+  VOICE
+  PHOTO
+}
+
+enum DumpStatus {
+  /// Analysé, en attente de validation par l'utilisateur.
+  PENDING
+  CONFIRMED
+  CANCELLED
+  /// L'IA n'a pas pu répondre (timeout, quota…). L'entrée est conservée.
+  FAILED
+}
+
+/// Élément générique partagé par tous les modules. Les champs propres au type sont dans `data`.
+model Item {
+  id           String      @id @default(cuid())
+  userId       String
+  type         ItemType
+  module       ModuleKey?
+  title        String
+  data         Json
+  status       String?
+  date         DateTime?
+  /// Tâches (type TASK) uniquement : à faire, faite, abandonnée.
+  taskStatus   TaskStatus?
+  completedAt  DateTime?
+  sourceDumpId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceDump Dump? @relation(fields: [sourceDumpId], references: [id], onDelete: SetNull)
+
+  @@index([userId, module, type])
+  @@index([userId, type, date])
+  @@index([sourceDumpId])
+}
+
+enum TaskStatus {
+  TODO
+  DONE
+  SKIPPED
+}
+
+/// Historique des dumps. Le coût de l'analyse est dans `AiCall`.
+model Dump {
+  id              String        @id @default(cuid())
+  userId          String
+  input           String
+  inputType       DumpInputType @default(TEXT)
+  proposedActions Json          @default("[]")
+  /// Sortie brute du modèle (appels d'outils, texte), pour le débogage (/dev/ai).
+  rawOutput       Json?
+  status          DumpStatus    @default(PENDING)
+  /// Message d'erreur technique quand status = FAILED.
+  error           String?
+
+  /// Appel IA qui a produit les actions (coût, tokens, latence).
+  aiCallId String? @unique
+
+  createdAt DateTime @default(now())
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aiCall      AiCall?             @relation(fields: [aiCallId], references: [id], onDelete: SetNull)
+  items       Item[]
+  suggestions ProfileSuggestion[]
+  bookNotes   BookNote[]
+
+  @@index([userId, createdAt])
+}
+
+// ─── Profil & onboarding ─────────────────────────────────────
+
+enum Tone {
+  COACH
+  BUDDY
+  SAGE
+  ASSISTANT
+}
+
+/// Profil 1-1. Les listes mélangent des clés d'options connues ("disciplined") et du texte libre.
+model UserProfile {
+  userId         String   @id
+  /// Clés d'options « qui tu es » (student, dev…).
+  identityTags   String[]
+  /// Précision libre sur qui il est (métier, situation).
+  identity       String?
+  aspirations    String[]
+  interests      String[]
+  /// { chronotype: "early" | "late" | null, dailyTime: "lt30" | "30to60" | "gt60" | null }
+  rhythm         Json     @default("{}")
+  tone           Tone     @default(BUDDY)
+  aiSummary      String?
+  startTitle     String?
+  /// Dernière étape d'onboarding atteinte (clé d'étape), pour reprendre au bon endroit.
+  onboardingStep String?
+  /// Heures locales (HH:mm) du brief du matin et du check-in du soir (déduites du rythme).
+  briefTime      String   @default("08:00")
+  checkinTime    String   @default("22:30")
+  /// Notifications (phase 5, fin) : activées par défaut, coupables sur /profile.
+  briefPush      Boolean  @default(true)
+  checkinPush    Boolean  @default(true)
+
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Module activé (ou désactivé) par l'utilisateur, avec ses réponses aux questions du module.
+model UserModule {
+  id       String    @id @default(cuid())
+  userId   String
+  key      ModuleKey
+  enabled  Boolean   @default(true)
+  /// Ordre choisi par l'utilisateur (glisser-déposer sur la page Modules), croissant.
+  position Int       @default(0)
+  /// Réponses aux questions du registre (src/modules/registry.ts). Routines : { habits, suggestedHabits }.
+  settings Json      @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  DISMISSED
+}
+
+/// Mise à jour du profil proposée par l'IA (depuis un dump). Appliquée seulement si acceptée.
+model ProfileSuggestion {
+  id            String           @id @default(cuid())
+  userId        String
+  field         String
+  proposedValue Json
+  reason        String
+  status        SuggestionStatus @default(PENDING)
+  sourceDumpId  String?
+
+  createdAt DateTime @default(now())
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceDump Dump? @relation(fields: [sourceDumpId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+}
+
+// ─── Suivi des appels IA ─────────────────────────────────────
+
+enum AiCallKind {
+  DUMP
+  PROFILE
+  READING_RECOMMEND
+  BRIEF
+  ROUTINES_SUGGEST
+  SPORT_PLAN
+  BUDGET_SUMMARY
+  FOOD_PLAN
+  TRAVEL
+  /// Progression : quêtes de la semaine, titres des paliers.
+  PROGRESS
+  /// « Demande à ton cerveau » (chat).
+  BRAIN
+  /// Revue hebdo : texte de la semaine, intentions.
+  WEEKLY_REVIEW
+}
+
+/// Un appel au modèle : coût, tokens, latence. Tous les usages de l'IA passent par ici.
+model AiCall {
+  id               String     @id @default(cuid())
+  userId           String?
+  kind             AiCallKind
+  model            String
+  inputTokens      Int?
+  outputTokens     Int?
+  cacheReadTokens  Int?
+  cacheWriteTokens Int?
+  costUsd          Decimal?   @db.Decimal(10, 6)
+  latencyMs        Int?
+  /// Code et message d'erreur si l'appel a échoué.
+  error            String?
+
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  dump Dump?
+
+  @@index([kind, createdAt])
+  @@index([userId, createdAt])
+}
+
+// ─── Module Lecture ──────────────────────────────────────────
+
+/// Catalogue de livres partagé entre tous les utilisateurs (Google Books, Open Library en secours).
+model Book {
+  id            String   @id @default(cuid())
+  title         String
+  authors       String[]
+  isbn13        String?
+  googleBooksId String?  @unique
+  openLibraryId String?  @unique
+  coverUrl      String?
+  /// Couleur moyenne de la couverture (#rrggbb), calculée une fois : goutte du tube de progression.
+  coverColor    String?
+  pageCount     Int?
+  language      String?
+  publishedYear Int?
+  description   String?
+
+  createdAt DateTime @default(now())
+
+  userBooks       UserBook[]
+  notes           BookNote[]
+  recommendations BookRecommendation[]
+
+  @@index([title])
+}
+
+enum ReadingStatus {
+  TO_READ
+  READING
+  READ
+  ABANDONED
+}
+
+/// Relation d'un utilisateur avec un livre (sa bibliothèque).
+model UserBook {
+  id              String        @id @default(cuid())
+  userId          String
+  bookId          String
+  status          ReadingStatus @default(TO_READ)
+  progressPages   Int?
+  progressPercent Int?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  /// Note de 1 à 5.
+  rating          Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([userId, status])
+  /// Moyenne des notes de tous les lecteurs d'un livre (fiche livre).
+  @@index([bookId, rating])
+}
+
+enum BookNoteKind {
+  QUOTE
+  THOUGHT
+}
+
+model BookNote {
+  id           String       @id @default(cuid())
+  userId       String
+  bookId       String
+  kind         BookNoteKind
+  content      String
+  page         Int?
+  sourceDumpId String?
+
+  createdAt DateTime @default(now())
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book       Book  @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  sourceDump Dump? @relation(fields: [sourceDumpId], references: [id], onDelete: SetNull)
+
+  @@index([userId, bookId])
+}
+
+enum RecommendationCategory {
+  GOAL
+  WORK
+  PLEASURE
+}
+
+enum RecommendationStatus {
+  ACTIVE
+  ADDED
+  ALREADY_READ
+  DISMISSED
+}
+
+model BookRecommendation {
+  id       String                 @id @default(cuid())
+  userId   String
+  bookId   String
+  category RecommendationCategory
+  /// Raison, dans la langue de l'utilisateur.
+  reason   String
+  status   RecommendationStatus   @default(ACTIVE)
+  /// Lot de génération (pour l'ordre et le suivi des coûts).
+  batchId  String
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+/// Cache des recherches de livres (Google Books / Open Library), avec durée de vie.
+model BookSearchCache {
+  key       String   @id
+  results   Json
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// ─── Boucle quotidienne ─────────────────────────────────────
+
+/// Brief du matin : un par jour LOCAL. `facts` = données collectées (sans IA), `content` = texte rédigé.
+model Brief {
+  id          String    @id @default(cuid())
+  userId      String
+  /// Jour local de l'utilisateur.
+  date        DateTime  @db.Date
+  facts       Json
+  content     Json
+  aiCallId    String?
+  generatedAt DateTime  @default(now())
+  readAt      DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+/// Check-in du soir : un par jour local.
+model Checkin {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime @db.Date
+  /// Clé de puce (productive, calm…) ou mot libre.
+  mood        String
+  energy      Int?
+  answers     Json
+  /// Texte libre envoyé dans le dump.
+  dumpId      String?
+  completedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+// ─── Module Routines ────────────────────────────────────────
+
+enum HabitFrequency {
+  /// Tous les jours.
+  DAILY
+  /// X fois par semaine (`timesPerWeek`), n'importe quel jour.
+  WEEKLY
+  /// Certains jours précis (`weekdays` : 1 = lundi … 7 = dimanche).
+  WEEKDAYS
+}
+
+enum HabitMoment {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum HabitStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum HabitCheckSource {
+  TAP
+  DUMP
+  CHECKIN
+}
+
+/// Habitude de l'utilisateur (module Routines).
+model Habit {
+  id                String         @id @default(cuid())
+  userId            String
+  name              String
+  frequency         HabitFrequency @default(DAILY)
+  timesPerWeek      Int?
+  weekdays          Int[]
+  moment            HabitMoment?
+  targetMinutes     Int?
+  /// Aspiration liée (texte du profil), ex. « plus serein ».
+  aspiration        String?
+  status            HabitStatus    @default(ACTIVE)
+  /// Pauses passées et en cours : [{ from: "YYYY-MM-DD", to: "YYYY-MM-DD" | null }].
+  pauses            Json           @default("[]")
+  /// Suggestion d'allègement ignorée : elle ne revient pas avant 3 semaines.
+  adjustDismissedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checks HabitCheck[]
+
+  @@index([userId, status])
+}
+
+/// Une habitude faite un jour LOCAL donné (une seule coche par jour et par habitude).
+model HabitCheck {
+  id        String           @id @default(cuid())
+  habitId   String
+  userId    String
+  date      DateTime         @db.Date
+  source    HabitCheckSource
+  createdAt DateTime         @default(now())
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, date])
+  @@index([userId, date])
+}
+
+// ─── Module Sport ───────────────────────────────────────────
+
+/// Programme hebdomadaire généré par l'IA (un seul actif à la fois).
+model WorkoutPlan {
+  id          String   @id @default(cuid())
+  userId      String
+  /// Semaine type : [{ id, day (1 = lundi), title, focus, durationMin, moment, exercises[] }].
+  sessions    Json
+  /// Message de l'IA (ex. prudence si une douleur a été signalée).
+  note        String?
+  /// Demande de l'utilisateur qui a produit ce programme (« moins de jambes »…).
+  instruction String?
+  aiCallId    String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, active])
+}
+
+enum WorkoutKind {
+  /// Séance du programme.
+  PLANNED
+  /// Séance libre ou sport hors programme (foot, natation, rando…).
+  FREE
+}
+
+enum WorkoutSource {
+  APP
+  DUMP
+  CHECKIN
+}
+
+/// Séance faite (jour LOCAL).
+model Workout {
+  id            String        @id @default(cuid())
+  userId        String
+  date          DateTime      @db.Date
+  kind          WorkoutKind
+  planId        String?
+  /// Séance du programme à laquelle elle correspond.
+  planSessionId String?
+  title         String
+  durationMin   Int?
+  distanceKm    Float?
+  /// Séance allégée (fatigue de la veille).
+  light         Boolean       @default(false)
+  source        WorkoutSource
+  notes         String?
+  createdAt     DateTime      @default(now())
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sets WorkoutSet[]
+
+  @@index([userId, date])
+}
+
+/// Une série faite (exercice de musculation, ou effort chronométré).
+model WorkoutSet {
+  id           String @id @default(cuid())
+  workoutId    String
+  exerciseKey  String
+  exerciseName String
+  setIndex     Int
+  reps         Int?
+  weightKg     Float?
+  durationSec  Int?
+
+  workout Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@index([workoutId])
+  @@index([exerciseKey])
+}
+
+// ─── Module Budget ──────────────────────────────────────────
+// Montants en unités mineures (centimes). Jamais de revenus : seulement des dépenses,
+// des remboursements ponctuels et de l'épargne mise de côté.
+
+enum ExpenseCategory {
+  groceries
+  food
+  leisure
+  transport
+  housing
+  subscriptions
+  shopping
+  health
+  travel
+  gifts
+  other
+}
+
+enum ExpenseKind {
+  EXPENSE
+  /// Remboursement ou rentrée ponctuelle (jamais le salaire) : vient en déduction.
+  REFUND
+}
+
+enum ExpenseSource {
+  DUMP
+  MANUAL
+  SUBSCRIPTION
+}
+
+enum BudgetPeriod {
+  WEEK
+  MONTH
+}
+
+model Expense {
+  id             String          @id @default(cuid())
+  userId         String
+  date           DateTime        @db.Date
+  kind           ExpenseKind     @default(EXPENSE)
+  /// Montant d'origine, dans sa devise.
+  amountMinor    Int
+  currency       String
+  /// Converti dans la devise principale, au taux du jour de la dépense.
+  mainMinor      Int
+  mainCurrency   String
+  rate           Float           @default(1)
+  category       ExpenseCategory
+  label          String
+  /// Commerçant normalisé (mémoire des corrections : « carrefour » → courses).
+  merchantKey    String?
+  source         ExpenseSource
+  subscriptionId String?
+  /// Mois du prélèvement (YYYY-MM) : une seule dépense par abonnement et par mois.
+  chargeMonth    String?
+  tripId         String?
+  createdAt      DateTime        @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@unique([subscriptionId, chargeMonth])
+  @@index([userId, date])
+  @@index([userId, category, date])
+}
+
+/// Enveloppe : par semaine ou par mois, globale (category null) ou par catégorie.
+model BudgetEnvelope {
+  id          String           @id @default(cuid())
+  userId      String
+  period      BudgetPeriod
+  category    ExpenseCategory?
+  amountMinor Int
+  createdAt   DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Subscription {
+  id          String          @id @default(cuid())
+  userId      String
+  name        String
+  amountMinor Int
+  currency    String
+  /// Jour de prélèvement (1 à 31 ; ramené au dernier jour des mois courts).
+  dayOfMonth  Int
+  category    ExpenseCategory @default(subscriptions)
+  active      Boolean         @default(true)
+  /// Premier mois compté (YYYY-MM).
+  startMonth  String
+  createdAt   DateTime        @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@index([userId, active])
+}
+
+model SavingsGoal {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  targetMinor Int
+  /// Échéance (jour local), facultative.
+  deadline    DateTime? @db.Date
+  tripId      String?
+  archived    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deposits SavingsDeposit[]
+
+  @@index([userId, archived])
+}
+
+model SavingsDeposit {
+  id          String        @id @default(cuid())
+  goalId      String
+  amountMinor Int
+  date        DateTime      @db.Date
+  source      ExpenseSource
+  createdAt   DateTime      @default(now())
+
+  goal SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
+}
+
+/// Catégorie retenue pour un commerçant après une correction de l'utilisateur.
+model MerchantCategory {
+  userId      String
+  merchantKey String
+  category    ExpenseCategory
+  updatedAt   DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, merchantKey])
+}
+
+/// Taux de change du jour (cache) : 1 base = rate quote.
+model FxRate {
+  date  DateTime @db.Date
+  base  String
+  quote String
+  rate  Float
+
+  @@id([date, base, quote])
+}
+
+/// Résumé mensuel rédigé par l'IA à partir des chiffres calculés.
+model BudgetSummary {
+  id        String   @id @default(cuid())
+  userId    String
+  month     String
+  figures   Json
+  text      String
+  aiCallId  String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, month])
+}
+
+// ─── Module Alimentation ────────────────────────────────────
+
+/// Planning des repas d'une semaine (un seul actif à la fois).
+model MealPlan {
+  id          String   @id @default(cuid())
+  userId      String
+  /// Lundi de la semaine planifiée (jour local).
+  weekStart   DateTime @db.Date
+  /// [{ id, day (1 = lundi), slot: LUNCH | DINNER, status, recipe }].
+  meals       Json
+  instruction String?
+  aiCallId    String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, active])
+}
+
+enum Aisle {
+  produce
+  bakery
+  meat
+  fish
+  dairy
+  grocery
+  frozen
+  drinks
+  household
+  other
+}
+
+enum ShoppingSource {
+  PLAN
+  DUMP
+  MANUAL
+}
+
+model ShoppingListItem {
+  id        String         @id @default(cuid())
+  userId    String
+  name      String
+  quantity  Float?
+  unit      String?
+  aisle     Aisle          @default(other)
+  /// Acheté (coché pendant les courses).
+  checked   Boolean        @default(false)
+  /// « Je l'ai déjà » : retiré de la liste à acheter.
+  have      Boolean        @default(false)
+  source    ShoppingSource
+  planId    String?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model FavoriteRecipe {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  recipe    Json
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ─── Module Voyage ──────────────────────────────────────────
+
+enum TripStatus {
+  /// Envie, sans dates (« je veux voir le Japon un jour »).
+  IDEA
+  /// Voyage prévu (ses dates le rendent à venir, en cours ou passé).
+  PLANNED
+}
+
+model Trip {
+  id            String     @id @default(cuid())
+  userId        String
+  title         String
+  destination   String
+  status        TripStatus @default(IDEA)
+  /// Période souhaitée, en clair, pour une idée (« au printemps »).
+  period        String?
+  startDate     DateTime?  @db.Date
+  endDate       DateTime?  @db.Date
+  notes         String?
+  /// Estimation de budget proposée par l'IA (indicative), en devise principale.
+  estimateMinor Int?
+  budgetMinor   Int?
+  savingsGoalId String?
+  /// [{ day, title, off, activities: [{ time, title, description }] }].
+  itinerary     Json       @default("[]")
+  /// [{ id, label, category, checked }].
+  packing       Json       @default("[]")
+  /// Papiers à vérifier : [{ id, label, checked }].
+  papers        Json       @default("[]")
+  /// Livre lié à la destination (module Lecture), vérifié dans le catalogue.
+  bookId        String?
+  journal       String?
+  /// Ce que l'utilisateur a aimé (pour viser les prochaines propositions).
+  liked         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings TripBooking[]
+  moments  TripMoment[]
+
+  @@index([userId, status])
+}
+
+enum BookingKind {
+  FLIGHT
+  LODGING
+  ACTIVITY
+  TRANSPORT
+  OTHER
+}
+
+model TripBooking {
+  id          String      @id @default(cuid())
+  tripId      String
+  kind        BookingKind
+  title       String
+  date        DateTime?   @db.Date
+  time        String?
+  reference   String?
+  amountMinor Int?
+  currency    String?
+  createdAt   DateTime    @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+}
+
+/// Moment fort noté pendant le voyage (« le temple ce matin était incroyable »).
+model TripMoment {
+  id        String   @id @default(cuid())
+  tripId    String
+  date      DateTime @db.Date
+  text      String
+  createdAt DateTime @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+}
+
+// ─── Progression (XP, niveaux, séries, quêtes) ──────────────
+
+enum XpSource {
+  BRIEF_READ
+  CHECKIN
+  HABIT
+  MEAL_COOKED
+  TASK_DONE
+  READING
+  WORKOUT
+  BOOK_FINISHED
+  ENVELOPE_WEEK
+  SAVINGS_GOAL
+  TRIP
+  QUEST
+  REVIEW
+}
+
+/// Un gain d'XP, tracé : sa source et l'action d'origine (unique par source → pas de doublon).
+/// Une action annulée garde sa ligne, marquée `revokedAt` (l'XP ne compte plus).
+model XpEvent {
+  id         String    @id @default(cuid())
+  userId     String
+  source     XpSource
+  /// Identifiant stable de l'action d'origine (ex. « habitId:2026-12-02 »).
+  sourceKey  String
+  /// Jour local de l'action.
+  day        DateTime  @db.Date
+  base       Int
+  /// Bonus « aligné » (action liée à une aspiration du profil), avant multiplicateur.
+  bonus      Int       @default(0)
+  /// Multiplicateur de série (1, 1,5 ou 2).
+  multiplier Float     @default(1)
+  amount     Int
+  /// Rattrapage de l'historique (avant la mise en service) : ni série ni bonus.
+  backfill   Boolean   @default(false)
+  /// Libellé lisible (habitude, livre…) pour l'historique.
+  label      String?
+  revokedAt  DateTime?
+  /// Retour discret (goutte « +10 XP ») déjà montré.
+  seenAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, source, sourceKey])
+  @@index([userId, day])
+  @@index([userId, seenAt])
+}
+
+model UserProgress {
+  userId        String    @id
+  /// Total des gains non annulés.
+  xp            Int       @default(0)
+  /// Niveau atteint : ne baisse jamais.
+  level         Int       @default(1)
+  /// Dernier niveau dont le passage a été montré.
+  seenLevel     Int       @default(1)
+  /// Mise en service : les actions d'avant sont un rattrapage.
+  startDay      DateTime  @db.Date
+  /// Titres des paliers : [{ level, title }]. Ceux déjà obtenus ne changent plus.
+  titles        Json      @default("[]")
+  /// Aspirations + langue qui ont produit les titres (régénération des paliers à venir si ça change).
+  titlesKey     String?
+  titlesTriedAt DateTime?
+  /// Thème d'accent choisi (débloqué par niveau).
+  accent        String    @default("green")
+  /// Dernière synchronisation complète (rattrapage fait).
+  backfilledAt  DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserBadge {
+  id         String   @id @default(cuid())
+  userId     String
+  key        String
+  unlockedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+/// Quête de la semaine (3 par semaine), mesurée sur les données : la progression n'est jamais déclarative.
+model Quest {
+  id        String   @id @default(cuid())
+  userId    String
+  /// Lundi de la semaine (jour local).
+  weekStart DateTime @db.Date
+  /// Mesure : READING_DAYS, WORKOUTS, HABIT_CHECKS, MEALS_COOKED, TASKS_DONE, CHECKINS, ACTIVE_DAYS, NO_SPEND_WEEKEND.
+  metric    String
+  target    Int
+  xp        Int
+  /// Titre court écrit par l'IA (l'objectif chiffré est affiché à part, par l'app).
+  title     String
+  /// Paramètres de la mesure (ex. { category: "food" }).
+  scope     Json     @default("{}")
+  /// AI : quête proposée par l'IA ; INTENTION : intention choisie pendant la revue hebdo.
+  origin    String   @default("AI")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, weekStart])
+}
+
+// ─── « Demande à ton cerveau » ───────────────────────────────
+
+model BrainConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages BrainMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model BrainMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  /// user | assistant
+  role           String
+  content        String
+  /// Éléments utilisés pour répondre : [{ id, kind, title, date, href }].
+  sources        Json     @default("[]")
+  /// Actions proposées (consignes envoyées à l'écran de validation du dump).
+  actions        Json     @default("[]")
+  aiCallId       String?
+  createdAt      DateTime @default(now())
+
+  conversation BrainConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+// ─── Revue hebdo ─────────────────────────────────────────────
+
+enum ReviewStatus {
+  PENDING
+  DONE
+  SKIPPED
+}
+
+/// Une revue par semaine (lundi → dimanche), enregistrée avec ses chiffres et ses choix.
+model WeeklyReview {
+  id          String       @id @default(cuid())
+  userId      String
+  /// Lundi de la semaine passée en revue.
+  weekStart   DateTime     @db.Date
+  status      ReviewStatus @default(PENDING)
+  /// Chiffres et faits calculés par l'app (l'IA ne fait que les formuler).
+  facts       Json
+  /// « Ta semaine en bref » (IA, vérifié).
+  summary     String
+  /// Intentions proposées par l'IA (mesurables) : [{ metric, target, title }].
+  proposals   Json         @default("[]")
+  /// Choix : tâches triées, habitudes ajustées, intentions retenues.
+  choices     Json         @default("{}")
+  aiCallId    String?
+  createdAt   DateTime     @default(now())
+  completedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+}
