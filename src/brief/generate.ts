@@ -74,12 +74,10 @@ export async function writeBrief(
     const content = briefContentSchema.parse({
       greeting: raw.greeting.trim().slice(0, 80),
       text: raw.text.trim().slice(0, 900),
-      highlights: raw.highlights
-        .slice(0, 3)
-        .map((highlight) => ({
-          ...highlight,
-          text: highlight.text.trim().slice(0, 140),
-        })),
+      highlights: raw.highlights.slice(0, 3).map((highlight) => ({
+        ...highlight,
+        text: highlight.text.trim().slice(0, 140),
+      })),
     });
     return {
       ok: true,

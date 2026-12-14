@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { prisma } from '../prisma/client.js';
 import { MODULE_SERVER } from '../modules/registry.server.js';
+import { progressBriefFacts } from '../progress/brief.js';
 
 import type { UserClock } from './clock.js';
 import { dayToDbDate, localInstant, shiftDay, type LocalDay } from './day.js';
@@ -21,7 +22,7 @@ export async function collectBriefFacts(
   day: LocalDay,
 ): Promise<BriefFacts> {
   const { userId, timeZone, locale } = clock;
-  const [tasks, overdue, yesterday, modules] = await Promise.all([
+  const [tasks, overdue, yesterday, modules, progress] = await Promise.all([
     getDayTasks(userId, day, timeZone),
     getOverdueTasks(userId, day, timeZone, 3),
     prisma.checkin.findUnique({
@@ -32,6 +33,8 @@ export async function collectBriefFacts(
       where: { userId, enabled: true },
       select: { key: true },
     }),
+    // Une progression en échec ne doit pas priver l'utilisateur de son brief.
+    progressBriefFacts(userId).catch(() => null),
   ]);
 
   const sections = await Promise.all(
@@ -80,6 +83,6 @@ export async function collectBriefFacts(
       .filter((section) => section !== null)
       .sort((a, b) => b.priority - a.priority),
     // Progression (XP, quêtes) : phase 7.
-    progress: null,
+    progress,
   };
 }

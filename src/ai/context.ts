@@ -20,7 +20,14 @@ export type UserContext = DumpUserContext & {
   tone: ToneKey;
 };
 
-export async function getUserContext(userId: string): Promise<UserContext> {
+export async function getUserContext(
+  userId: string,
+  options: {
+    timeZone?: string;
+    /** false pour (re)générer le portrait : l'ancien ne doit pas servir de modèle. */
+    withPortrait?: boolean;
+  } = {},
+): Promise<UserContext> {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
     select: {
@@ -34,12 +41,14 @@ export async function getUserContext(userId: string): Promise<UserContext> {
 
   const locale: Locale = isLocale(user.locale) ? user.locale : 'fr';
   const timeZone =
-    user.timeZone && isTimeZone(user.timeZone)
+    options.timeZone ??
+    (user.timeZone && isTimeZone(user.timeZone)
       ? user.timeZone
-      : defaultTimeZone;
+      : defaultTimeZone);
   const tone: ToneKey = user.profile?.tone ?? 'BUDDY';
   const { profileText, enabledModules } = formatUserContext({
-    aiSummary: user.profile?.aiSummary ?? null,
+    aiSummary:
+      options.withPortrait === false ? null : (user.profile?.aiSummary ?? null),
     identityTags: user.profile?.identityTags ?? [],
     identity: user.profile?.identity ?? null,
     aspirations: user.profile?.aspirations ?? [],

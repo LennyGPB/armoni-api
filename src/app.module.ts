@@ -8,6 +8,8 @@ import { BooksService } from './books/books.service.js';
 import { env } from './config/env.js';
 import { DumpModule } from './dump/dump.module.js';
 import { HomeModule } from './home/home.module.js';
+import { RpcModule } from './rpc/rpc.module.js';
+import { ViewsModule } from './views/views.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MeController } from './me/me.controller.js';
 import { OnboardingModule } from './onboarding/onboarding.module.js';
@@ -26,6 +28,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     OnboardingModule,
     DumpModule,
     HomeModule,
+    RpcModule,
+    ViewsModule,
   ],
   controllers: [MeController, HealthController, BooksController],
   providers: [BooksService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
