@@ -22,6 +22,10 @@ NestJS (strict, ESM : imports relatifs en `.js`), Prisma 7 + Neon (client géné
 Accès JWT 15 min (HS256) + refresh opaque 60 j, haché dans la table Session (préfixe `mobile:`), à usage unique.
 Routes : POST /auth/sign-up, /auth/sign-in, /auth/google, /auth/apple (501 tant que APPLE_BUNDLE_ID est vide), /auth/refresh, /auth/sign-out, /auth/sign-out-all ; GET /me ; GET /health.
 
+## Onboarding / IA
+GET /onboarding (état pour reprendre), POST /onboarding/step {step, data, nextStep} (data validé par le schéma de l'étape), /onboarding/goto, /onboarding/generate (portrait IA : 4/min + AI_PROFILE_DAILY_LIMIT par 24 h), /onboarding/finish {keptHabits} ; GET /books/search?q=.
+Domaine porté de fluid-web : src/modules/registry.ts, src/profile/*, src/ai/* (libellés EN du contexte : src/ai/labels-en.ts). Garder ces copies synchronisées avec fluid-web.
+
 ## Base de données
 **Même base Neon et même schéma que fluid-web.** Les migrations de prisma/migrations sont une copie de celles de fluid-web.
 - Jamais `prisma migrate reset` ni `db push` : ça toucherait les données de fluid-web.

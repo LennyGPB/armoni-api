@@ -36,6 +36,13 @@ const schema = z.object({
         .filter(Boolean),
     ),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+  /** Clé Anthropic (serveur uniquement). Vide : les routes IA répondent 503. */
+  ANTHROPIC_API_KEY: z.string().default(''),
+  AI_MODEL: z.string().trim().min(1).default('claude-sonnet-5-5'),
+  /** Plafond d'appels IA « portrait » par utilisateur et par 24 h (coût). */
+  AI_PROFILE_DAILY_LIMIT: z.coerce.number().int().positive().default(8),
+  /** Recherche de livres : Google Books si la clé est là, sinon Open Library. */
+  GOOGLE_BOOKS_API_KEY: z.string().default(''),
 });
 
 export type Env = z.infer<typeof schema>;

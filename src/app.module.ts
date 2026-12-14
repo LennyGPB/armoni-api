@@ -3,9 +3,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AuthModule } from './auth/auth.module.js';
+import { BooksController } from './books/books.controller.js';
+import { BooksService } from './books/books.service.js';
 import { env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { MeController } from './me/me.controller.js';
+import { OnboardingModule } from './onboarding/onboarding.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -18,8 +21,9 @@ import { PrismaModule } from './prisma/prisma.module.js';
     }),
     PrismaModule,
     AuthModule,
+    OnboardingModule,
   ],
-  controllers: [MeController, HealthController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  controllers: [MeController, HealthController, BooksController],
+  providers: [BooksService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
