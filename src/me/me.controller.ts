@@ -6,6 +6,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  Patch,
   Put,
 } from '@nestjs/common';
 import { z } from 'zod';
@@ -16,6 +17,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 const moduleKeySchema = z.enum(MODULE_KEYS);
 const toggleSchema = z.strictObject({ enabled: z.boolean() });
+const preferencesSchema = z
+  .strictObject({
+    locale: z.enum(['fr', 'en']).optional(),
+    theme: z.enum(['system', 'light', 'dark']).optional(),
+  })
+  .refine((body) => body.locale !== undefined || body.theme !== undefined);
 
 @Controller('me')
 export class MeController {
@@ -40,6 +47,17 @@ export class MeController {
     if (!user) throw new NotFoundException();
     const { onboardedAt, ...rest } = user;
     return { ...rest, onboarded: onboardedAt !== null };
+  }
+
+  /** Préférences d'affichage : langue (textes de l'IA, résumés) et thème clair / sombre. */
+  @Patch()
+  @HttpCode(204)
+  async preferences(
+    @CurrentUserId() userId: string,
+    @Body({ schema: preferencesSchema })
+    body: z.infer<typeof preferencesSchema>,
+  ) {
+    await this.prisma.user.update({ where: { id: userId }, data: body });
   }
 
   /** Active / désactive un module (ex. proposé par le dump). Au moins un module reste actif. */

@@ -39,6 +39,8 @@ Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), sr
 - Shims Next (src/rpc/next.ts) : `auth()` lit l'utilisateur via AsyncLocalStorage (`runAsUser`), `getLocale()`, `revalidatePath`/`cookies` sans effet.
 - Lectures des écrans : `GET /views/...` (src/views, un contrôleur par domaine : cards, routines, reading, budget, sport, food, travel, review). Toujours filtrer par userId.
 - Mon cerveau : POST /brain/ask {conversationId|null, question} (réponse d'un bloc, 10/min + 40 questions/jour ; en cas d'échec IA la question est retirée), GET /views/brain, /views/brain/:id, /views/dumps.
+- Progression : GET /views/progress, /views/progress/quests/:questId (titre de niveau généré par IA au premier appel). Retours XP : rpc progress pullXpFeedbackAction / markXpSeenAction.
+- Profil : GET /views/profile ; PATCH /me {locale?, theme?} (204).
 - Copié de fluid-web aussi : src/progress, src/brain, src/review (revue de la semaine), src/common/{rate-limit,in-flight,category-labels}.ts.
 
 ## Base de données

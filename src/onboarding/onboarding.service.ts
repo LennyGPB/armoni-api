@@ -157,7 +157,13 @@ export class OnboardingService {
     }
     try {
       const portrait = await this.portrait.generate(userId);
-      await this.profile.saveOnboardingStep(userId, 'reveal');
+      // Régénération depuis le profil : l'onboarding est fini, pas d'étape à mémoriser.
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { onboardedAt: true },
+      });
+      if (!user?.onboardedAt)
+        await this.profile.saveOnboardingStep(userId, 'reveal');
       return portrait;
     } catch (error) {
       if (error instanceof AiError) {
