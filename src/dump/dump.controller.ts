@@ -14,6 +14,7 @@ const createSchema = z.strictObject({
 const confirmSchema = z.strictObject({
   actions: z.array(z.unknown()).min(1).max(MAX_ACTIONS),
 });
+const checkSchema = z.strictObject({ action: z.unknown() });
 const idSchema = z.string().min(1).max(64);
 
 @Controller('dump')
@@ -29,6 +30,16 @@ export class DumpController {
     @Body({ schema: createSchema }) body: z.infer<typeof createSchema>,
   ) {
     return this.dumps.create(userId, body.text, body.timeZone);
+  }
+
+  /** Action corrigée → revalidée, résumé recalculé (pas d'appel IA). */
+  @Post('check')
+  @HttpCode(200)
+  check(
+    @CurrentUserId() userId: string,
+    @Body({ schema: checkSchema }) body: z.infer<typeof checkSchema>,
+  ) {
+    return this.dumps.check(userId, body.action);
   }
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

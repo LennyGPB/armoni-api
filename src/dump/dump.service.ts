@@ -10,17 +10,24 @@ import {
 import { classifyAiError } from '../ai/ai.js';
 import { recordAiCall } from '../ai/calls.js';
 import { getUserContext } from '../ai/context.js';
-import { isTimeZone } from '../common/locale.js';
+import { isLocale, isTimeZone } from '../common/locale.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { MODULE_SERVER, moduleToolFor } from '../modules/registry.server.js';
 import { AI_STATUS } from '../onboarding/onboarding.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { applyProfileSuggestion } from '../profile/apply.js';
 import { actionToItem } from './items.js';
-import { runDump, summarizeActions, type ModuleSuggestion } from './run.js';
+import {
+  runDump,
+  summarizeActions,
+  summaryTranslator,
+  type ModuleSuggestion,
+} from './run.js';
+import { summarizeAction } from './summary.js';
 import {
   isModuleAction,
   isSuggestionAction,
+  proposedActionSchema,
   proposedActionsSchema,
   type ItemAction,
   type ModuleAction,
@@ -272,6 +279,38 @@ export class DumpService {
     return {
       count: items.length + prepared.length,
       profileUpdates: accepted.length,
+    };
+  }
+
+  /**
+   * Revalide une action corrigée dans l'écran de validation et recalcule son résumé.
+   * Le serveur reste la seule source de vérité (aucune copie des schémas dans l'app).
+   */
+  async check(
+    userId: string,
+    raw: unknown,
+  ): Promise<
+    { ok: true; action: ProposedAction } | { ok: false; fields: string[] }
+  > {
+    const parsed = proposedActionSchema.safeParse(raw);
+    if (!parsed.success) {
+      const fields = parsed.error.issues
+        .filter((issue) => issue.path[0] === 'args' && issue.path.length > 1)
+        .map((issue) => String(issue.path[1]));
+      return { ok: false, fields: [...new Set(fields)] };
+    }
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { locale: true },
+    });
+    const locale = isLocale(user.locale) ? user.locale : 'fr';
+    const action = parsed.data;
+    return {
+      ok: true,
+      action: {
+        ...action,
+        summary: summarizeAction(action, summaryTranslator(locale), locale),
+      },
     };
   }
 
