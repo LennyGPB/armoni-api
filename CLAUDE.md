@@ -41,6 +41,7 @@ Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), sr
 - Mon cerveau : POST /brain/ask {conversationId|null, question} (réponse d'un bloc, 10/min + 40 questions/jour ; en cas d'échec IA la question est retirée), GET /views/brain, /views/brain/:id, /views/dumps.
 - Progression : GET /views/progress, /views/progress/quests/:questId (titre de niveau généré par IA au premier appel). Retours XP : rpc progress pullXpFeedbackAction / markXpSeenAction.
 - Profil : GET /views/profile ; PATCH /me {locale?, theme?} (204).
+- Budget du mois (src/budget, propre à Armoni) : GET /views/budget/plan (abonnements payés/non, revenus, achats prévus, dépenses, solde prévu, disponible) ; POST /budget/subscriptions/:id/paid {paid} ; POST/PATCH/DELETE /budget/incomes(/:id) ; POST/PATCH/DELETE /budget/purchases(/:id) ; POST /budget/purchases/reset. Tables Income et PlannedPurchase (migration 20261216220000, recopiée dans fluid-web).
 - Copié de fluid-web aussi : src/progress, src/brain, src/review (revue de la semaine), src/common/{rate-limit,in-flight,category-labels}.ts.
 
 ## Base de données
