@@ -1,6 +1,5 @@
 import {
   Body,
-  ConflictException,
   Controller,
   Delete,
   Get,
@@ -19,13 +18,7 @@ import {
   daysInMonth,
   monthOf,
 } from '../modules/budget/periods.js';
-import {
-  createExpense,
-  ensureSubscriptionCharges,
-  getExpenses,
-  getMainCurrency,
-} from '../modules/budget/service.js';
-import { chargeDay } from '../modules/budget/subscriptions.js';
+import { getExpenses, getMainCurrency } from '../modules/budget/service.js';
 import { signed } from '../modules/budget/totals.js';
 import { prisma } from '../prisma/client.js';
 
@@ -66,42 +59,37 @@ export class BudgetPlanController {
     const today = clock.today;
     const month = monthOf(today);
     const day = Number(today.slice(8, 10));
-    await ensureSubscriptionCharges(userId, today);
+    const [currency, subs, incomes, purchases, expenses] = await Promise.all([
+      getMainCurrency(userId),
+      prisma.subscription.findMany({
+        where: { userId, active: true },
+        orderBy: [{ dayOfMonth: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          amountMinor: true,
+          currency: true,
+          dayOfMonth: true,
+          category: true,
+          paidMonth: true,
+        },
+      }),
+      prisma.income.findMany({
+        where: {
+          userId,
+          OR: [{ recurring: true }, { recurring: false, month }],
+        },
+        orderBy: [{ dayOfMonth: 'asc' }, { createdAt: 'asc' }],
+      }),
+      prisma.plannedPurchase.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+      }),
+      getExpenses(userId, periodRange('MONTH', today)),
+    ]);
 
-    const [currency, subs, charges, incomes, purchases, expenses] =
-      await Promise.all([
-        getMainCurrency(userId),
-        prisma.subscription.findMany({
-          where: { userId, active: true },
-          orderBy: [{ dayOfMonth: 'asc' }, { createdAt: 'asc' }],
-          select: {
-            id: true,
-            name: true,
-            amountMinor: true,
-            currency: true,
-            dayOfMonth: true,
-            category: true,
-          },
-        }),
-        prisma.expense.findMany({
-          where: { userId, source: 'SUBSCRIPTION', chargeMonth: month },
-          select: { subscriptionId: true, mainMinor: true },
-        }),
-        prisma.income.findMany({
-          where: {
-            userId,
-            OR: [{ recurring: true }, { recurring: false, month }],
-          },
-          orderBy: [{ dayOfMonth: 'asc' }, { createdAt: 'asc' }],
-        }),
-        prisma.plannedPurchase.findMany({
-          where: { userId },
-          orderBy: { createdAt: 'asc' },
-        }),
-        getExpenses(userId, periodRange('MONTH', today)),
-      ]);
-
-    const paid = new Map(charges.map((c) => [c.subscriptionId, c.mainMinor]));
+    // « Payé » : coché à la main pour le mois (remis à zéro chaque mois), indépendant
+    // du prélèvement automatique des stats du Budget. Seuls les abonnements actifs comptent.
     const subscriptions = subs.map((s) => ({
       id: s.id,
       name: s.name,
@@ -109,15 +97,12 @@ export class BudgetPlanController {
       currency: s.currency,
       dayOfMonth: s.dayOfMonth,
       category: s.category,
-      paid: paid.has(s.id),
-      // Prélevé automatiquement une fois le jour passé : décocher n'est plus possible.
-      locked: chargeDay(month, s.dayOfMonth) <= today,
+      paid: s.paidMonth === month,
     }));
-    const subsTotal = subs.reduce(
-      (sum, s) => sum + (paid.get(s.id) ?? s.amountMinor),
-      0,
-    );
-    const subsPaid = [...paid.values()].reduce((sum, v) => sum + v, 0);
+    const subsTotal = subs.reduce((sum, s) => sum + s.amountMinor, 0);
+    const subsPaid = subscriptions
+      .filter((s) => s.paid)
+      .reduce((sum, s) => sum + s.amountMinor, 0);
 
     const incomeRows = incomes.map((i) => ({
       id: i.id,
@@ -179,36 +164,12 @@ export class BudgetPlanController {
     @Param('id', { schema: idSchema }) id: string,
     @Body({ schema: paidSchema }) body: z.infer<typeof paidSchema>,
   ) {
-    const sub = await prisma.subscription.findFirst({
-      where: { id, userId, active: true },
-    });
-    if (!sub) throw new NotFoundException('not_found');
     const { today } = await getUserClock(userId);
-    const month = monthOf(today);
-    const existing = await prisma.expense.findFirst({
-      where: { subscriptionId: id, chargeMonth: month },
-      select: { id: true },
+    const { count } = await prisma.subscription.updateMany({
+      where: { id, userId, active: true },
+      data: { paidMonth: body.paid ? monthOf(today) : null },
     });
-    if (body.paid) {
-      if (existing) return;
-      // Payé en avance : la dépense du mois est créée aujourd'hui (unique par mois).
-      await createExpense(userId, {
-        date: today,
-        kind: 'EXPENSE',
-        amount: sub.amountMinor / 100,
-        currency: sub.currency,
-        category: sub.category,
-        label: sub.name,
-        source: 'SUBSCRIPTION',
-        subscriptionId: id,
-        chargeMonth: month,
-      }).catch(() => undefined);
-      return;
-    }
-    if (!existing) return;
-    if (chargeDay(month, sub.dayOfMonth) <= today)
-      throw new ConflictException('already_charged');
-    await prisma.expense.delete({ where: { id: existing.id } });
+    if (count === 0) throw new NotFoundException('not_found');
   }
 
   // ─── Revenus ───────────────────────────────────────────────

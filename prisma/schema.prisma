@@ -739,6 +739,8 @@ model Subscription {
   active      Boolean         @default(true)
   /// Premier mois compté (YYYY-MM).
   startMonth  String
+  /// Mois (YYYY-MM) où l'utilisateur l'a coché « payé » (app Armoni) ; indépendant du prélèvement auto.
+  paidMonth   String?
   createdAt   DateTime        @default(now())
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
