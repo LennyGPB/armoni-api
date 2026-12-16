@@ -62,6 +62,8 @@ model User {
   budgetEnvelopes     BudgetEnvelope[]
   subscriptions       Subscription[]
   savingsGoals        SavingsGoal[]
+  incomes             Income[]
+  plannedPurchases    PlannedPurchase[]
   merchantCategories  MerchantCategory[]
   mealPlans           MealPlan[]
   shoppingItems       ShoppingListItem[]
@@ -773,6 +775,40 @@ model SavingsDeposit {
   goal SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
 
   @@index([goalId])
+}
+
+/// Revenu (salaire, rentrée) saisi par l'utilisateur. Récurrent : chaque mois ;
+/// ponctuel : seulement le mois `month` (YYYY-MM).
+model Income {
+  id          String   @id @default(cuid())
+  userId      String
+  label       String
+  amountMinor Int
+  currency    String
+  /// Jour de réception (1 à 31 ; ramené au dernier jour des mois courts).
+  dayOfMonth  Int
+  recurring   Boolean  @default(true)
+  month       String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Achat prévu : coché, il compte dans le solde prévu de fin de mois.
+model PlannedPurchase {
+  id          String   @id @default(cuid())
+  userId      String
+  label       String
+  amountMinor Int
+  currency    String
+  checked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// Catégorie retenue pour un commerçant après une correction de l'utilisateur.
