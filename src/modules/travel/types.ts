@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isLocalDay } from '../../daily/day.js';
+
 /** Module Voyage : formats partagés client / serveur. */
 
 export const BOOKING_KINDS = [
@@ -59,3 +61,19 @@ export const destinationSchema = z.object({
   highlights: z.array(z.string().trim().max(80)).max(5),
 });
 export type DestinationIdea = z.infer<typeof destinationSchema>;
+
+const tripDay = z.string().refine(isLocalDay).nullable();
+
+/** Voyage saisi par l'utilisateur (création ou modification). Le retour vaut le départ s'il manque. */
+export const tripInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(80),
+    startDate: tripDay,
+    endDate: tripDay,
+    /** Sans dates : « en mars », « cet été »… */
+    period: z.string().trim().max(80).nullable(),
+    budget: z.number().positive().max(1_000_000).nullable(),
+    notes: z.string().trim().max(400).nullable(),
+  })
+  .refine((t) => !t.endDate || (t.startDate && t.endDate >= t.startDate))
+  .transform((t) => ({ ...t, endDate: t.endDate ?? t.startDate }));

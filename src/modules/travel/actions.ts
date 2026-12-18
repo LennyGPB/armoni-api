@@ -19,6 +19,7 @@ import { getTrip, getTrips } from './service.js';
 import {
   BOOKING_KINDS,
   destinationSchema,
+  tripInputSchema,
   type DestinationIdea,
 } from './types.js';
 
@@ -99,6 +100,55 @@ export async function chooseDestination(input: unknown): Promise<TravelResult> {
   });
   refresh();
   return { ok: true, id: trip.id };
+}
+
+/** Son propre voyage : créé de zéro, ou modifié (`tripId`), qu'il vienne de l'assistant ou non. */
+export async function saveTripAction(
+  input: unknown,
+  tripId: unknown,
+): Promise<TravelResult> {
+  const uid = await userId();
+  const parsed = tripInputSchema.safeParse(input);
+  const parsedId = id.nullable().safeParse(tripId ?? null);
+  if (!uid || !parsed.success || !parsedId.success)
+    return { ok: false, error: 'invalid' };
+  const t = parsed.data;
+  const data = {
+    title: t.title,
+    status: t.startDate ? ('PLANNED' as const) : ('IDEA' as const),
+    startDate: t.startDate ? dayToDbDate(t.startDate) : null,
+    endDate: t.endDate ? dayToDbDate(t.endDate) : null,
+    // Avec des dates, la période ne sert plus : on garde celle qui existait.
+    ...(t.startDate ? {} : { period: t.period || null }),
+    budgetMinor: t.budget ? Math.round(t.budget * 100) : null,
+    notes: t.notes || null,
+  };
+
+  if (!parsedId.data) {
+    await enableModule(uid);
+    const trip = await prisma.trip.create({
+      data: { ...data, userId: uid, destination: t.title },
+      select: { id: true },
+    });
+    refresh();
+    return { ok: true, id: trip.id };
+  }
+
+  const before = await prisma.trip.findFirst({
+    where: { id: parsedId.data, userId: uid },
+    select: { id: true, title: true },
+  });
+  if (!before) return { ok: false, error: 'invalid' };
+  await prisma.trip.update({
+    where: { id: before.id },
+    // « Lisbonne » garde sa destination précise (« Lisbonne, Portugal ») tant que le nom ne change pas.
+    data: {
+      ...data,
+      ...(t.title === before.title ? {} : { destination: t.title }),
+    },
+  });
+  refresh(before.id);
+  return { ok: true, id: before.id };
 }
 
 /** Dates et budget : un voyage daté devient « prévu ». */

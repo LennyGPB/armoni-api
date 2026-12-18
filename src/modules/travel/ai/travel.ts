@@ -95,7 +95,7 @@ export async function suggestDestinations(
     userId,
     z.object({ ideas: z.array(destinationSchema) }),
     `You suggest exactly 3 travel destinations for FLUID, a "second brain" app, fitting the user's travel style, interests and wish.
-Each: destination (city or region) and country, a personal reason (1-2 sentences), the best period, an INDICATIVE total budget range per person in ${currency} (whole numbers, realistic, including travel from their country), 3 highlights.
+Each: destination (city or region) and country, a personal reason (ONE sentence, 20 words at most), the best period (2 to 4 words, no sentence), an INDICATIVE total budget range per person in ${currency} (whole numbers, realistic, including travel from their country), exactly 3 highlights (2 to 5 words each).
 Write in ${LANGUAGE[context.locale]}. Avoid destinations they already visited.`,
     `User profile:\n${context.profileText}\n\nPast trips and what they liked: ${await pastLikes(trips)}\n\nWish: ${wish.days} days, ${wish.month}, budget ${wish.budget ? `${wish.budget} ${currency}` : 'not set'}, departing from ${wish.from ?? 'their home country'}. Wants: ${wish.wishes || 'not said'}.`,
   );
