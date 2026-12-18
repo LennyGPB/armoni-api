@@ -30,38 +30,44 @@ const titlesSchema = z
   .catch([]);
 
 async function load(userId: string, date: Date) {
-  const [profile, habits, quests, plan, progress, brief] = await Promise.all([
-    prisma.userProfile.findUnique({
-      where: { userId },
-      select: { aiSummary: true, startTitle: true },
-    }),
-    prisma.habit.findMany({
-      where: { userId, status: { in: ['ACTIVE', 'PAUSED'] } },
-      select: { id: true, name: true },
-    }),
-    prisma.quest.findMany({
-      where: { userId },
-      orderBy: { weekStart: 'desc' },
-      take: 10,
-      select: { id: true, title: true },
-    }),
-    prisma.workoutPlan.findFirst({
-      where: { userId, active: true },
-      select: { id: true, sessions: true, note: true },
-    }),
-    prisma.userProgress.findUnique({
-      where: { userId },
-      select: { titles: true },
-    }),
-    prisma.brief.findUnique({
-      where: { userId_date: { userId, date } },
-      select: { id: true, content: true },
-    }),
-  ]);
+  const [profile, habits, quests, plan, progress, brief, recos] =
+    await Promise.all([
+      prisma.userProfile.findUnique({
+        where: { userId },
+        select: { aiSummary: true, startTitle: true },
+      }),
+      prisma.habit.findMany({
+        where: { userId, status: { in: ['ACTIVE', 'PAUSED'] } },
+        select: { id: true, name: true },
+      }),
+      prisma.quest.findMany({
+        where: { userId },
+        orderBy: { weekStart: 'desc' },
+        take: 10,
+        select: { id: true, title: true },
+      }),
+      prisma.workoutPlan.findFirst({
+        where: { userId, active: true },
+        select: { id: true, sessions: true, note: true },
+      }),
+      prisma.userProgress.findUnique({
+        where: { userId },
+        select: { titles: true },
+      }),
+      prisma.brief.findUnique({
+        where: { userId_date: { userId, date } },
+        select: { id: true, content: true },
+      }),
+      prisma.bookRecommendation.findMany({
+        where: { userId, status: 'ACTIVE' },
+        select: { id: true, reason: true },
+      }),
+    ]);
   const sessions = planSessionsSchema.safeParse(plan?.sessions);
   const content = briefContentSchema.safeParse(brief?.content);
   return {
     profile,
+    recos,
     habits,
     quests,
     plan:
@@ -80,6 +86,7 @@ function textsOf(data: Stored): string[] {
     data.profile?.startTitle,
     ...data.habits.map((h) => h.name),
     ...data.quests.map((q) => q.title),
+    ...data.recos.map((r) => r.reason),
     ...data.titles.map((t) => t.title),
     data.brief?.content.greeting,
     data.brief?.content.text,
@@ -173,6 +180,14 @@ export async function translateStoredTexts(userId: string): Promise<number> {
         prisma.quest.update({
           where: { id: q.id },
           data: { title: tr(q.title, 120) },
+        }),
+      ),
+    ...data.recos
+      .filter((r) => map.has(r.reason))
+      .map((r) =>
+        prisma.bookRecommendation.update({
+          where: { id: r.id },
+          data: { reason: tr(r.reason, 400) },
         }),
       ),
     ...(profile
