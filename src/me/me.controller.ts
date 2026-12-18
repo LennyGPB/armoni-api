@@ -4,16 +4,22 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   NotFoundException,
   Param,
   Patch,
+  Post,
   Put,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 
+import { AiError } from '../ai/ai.js';
 import { CurrentUserId } from '../common/current-user.decorator.js';
 import { MODULE_KEYS, type ModuleKey } from '../modules/registry.js';
+import { AI_STATUS } from '../onboarding/onboarding.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { translateStoredTexts } from './translate.js';
 
 const moduleKeySchema = z.enum(MODULE_KEYS);
 const toggleSchema = z.strictObject({ enabled: z.boolean() });
@@ -58,6 +64,20 @@ export class MeController {
     body: z.infer<typeof preferencesSchema>,
   ) {
     await this.prisma.user.update({ where: { id: userId }, data: body });
+  }
+
+  /** Après un changement de langue : traduit les textes déjà écrits (habitudes, portrait, quêtes…). */
+  @Post('translate')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 4, ttl: 60_000 } })
+  async translate(@CurrentUserId() userId: string) {
+    try {
+      return { translated: await translateStoredTexts(userId) };
+    } catch (error) {
+      if (error instanceof AiError)
+        throw new HttpException(error.code, AI_STATUS[error.code]);
+      throw error;
+    }
   }
 
   /** Active / désactive un module (ex. proposé par le dump). Au moins un module reste actif. */
