@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { estimateMinutes, withCustomSession } from './custom.js';
 import { isSportHabit, matchesPlannedSession } from './match.js';
 import { lighten, nextTargets } from './progression.js';
 import { newRecords } from './records.js';
@@ -173,5 +174,65 @@ describe('rattacher une séance notée', () => {
   it('reconnaît une habitude Sport', () => {
     expect(isSportHabit('Faire du sport')).toBe(true);
     expect(isSportHabit('Méditer')).toBe(false);
+  });
+});
+
+describe("séances de l'utilisateur", () => {
+  const input = {
+    title: 'Pecs',
+    day: 1,
+    exercises: [
+      {
+        name: 'Développé couché',
+        description: '',
+        sets: 4,
+        reps: 10,
+        durationSec: null,
+        weightKg: 40,
+        restSec: 90,
+      },
+    ],
+  };
+
+  it('remplace la séance du même jour et garde les autres', () => {
+    const next = withCustomSession(PLAN, input, '2026-12-04', 'new');
+    expect(next?.map((s) => s.id)).toEqual(['new', 'b', 'c']);
+    expect(next?.[0]).toMatchObject({ custom: true, since: '2026-12-04' });
+    expect(next?.[0].exercises[0]).toMatchObject({
+      key: 'developpe-couche',
+      kind: 'strength',
+    });
+  });
+
+  it('crée le programme quand il est vide', () => {
+    expect(withCustomSession([], input, '2026-12-04', 'new')).toHaveLength(1);
+  });
+
+  it('modifie en gardant l’identifiant, refuse un identifiant inconnu', () => {
+    const next = withCustomSession(
+      PLAN,
+      { ...input, day: 2 },
+      '2026-12-01',
+      'new',
+      'a',
+    );
+    expect(next?.map((s) => [s.id, s.day])).toEqual([
+      ['a', 2],
+      ['b', 3],
+      ['c', 5],
+    ]);
+    expect(withCustomSession(PLAN, input, '2026-12-01', 'new', 'x')).toBeNull();
+  });
+
+  it('ajoutée en cours de semaine pour un jour passé : ni ratée, ni à rattraper', () => {
+    const next = withCustomSession([], input, '2026-12-04', 'new') ?? [];
+    const week = buildWeek(next, [], '2026-12-04', '2026-11-01');
+    expect(week.today).toBeNull();
+    expect(week.planned).toBe(0);
+    expect(week.days.every((d) => d.status === 'rest')).toBe(true);
+  });
+
+  it('estime la durée', () => {
+    expect(estimateMinutes(input.exercises)).toBe(10);
   });
 });

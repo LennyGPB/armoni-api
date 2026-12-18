@@ -7,7 +7,13 @@ import { prisma } from '../../prisma/client.js';
 import { allowRequest } from '../../common/rate-limit.js';
 
 import { generatePlan } from './ai/plan.js';
-import { getSportSettings, saveWorkout, type WorkoutRecap } from './service.js';
+import { customSessionSchema, withCustomSession } from './custom.js';
+import {
+  getActivePlan,
+  getSportSettings,
+  saveWorkout,
+  type WorkoutRecap,
+} from './service.js';
 import { exerciseKey } from './types.js';
 
 async function userId(): Promise<string | null> {
@@ -52,6 +58,78 @@ export async function generatePlanAction(
   return result.ok
     ? { ok: true }
     : { ok: false, error: result.error === 'invalid' ? 'invalid' : 'ai' };
+}
+
+/** Crée une séance de l'utilisateur (sans programme, elle en ouvre un), ou en modifie une. */
+export async function saveSessionAction(
+  input: unknown,
+  sessionId: unknown,
+): Promise<{ ok: boolean }> {
+  const id = await userId();
+  const parsed = customSessionSchema.safeParse(input);
+  const target = z
+    .string()
+    .min(1)
+    .max(40)
+    .nullable()
+    .safeParse(sessionId ?? null);
+  if (!id || !parsed.success || !target.success) return { ok: false };
+  const clock = await getUserClock(id);
+  const ok = await prisma.$transaction(async (tx) => {
+    const plan = await getActivePlan(id, tx);
+    const sessions = withCustomSession(
+      plan?.sessions ?? [],
+      parsed.data,
+      clock.today,
+      `c${Date.now().toString(36)}`,
+      target.data,
+    );
+    if (!sessions) return false;
+    if (plan)
+      await tx.workoutPlan.update({
+        where: { id: plan.id },
+        data: { sessions },
+      });
+    else {
+      await tx.workoutPlan.updateMany({
+        where: { userId: id, active: true },
+        data: { active: false },
+      });
+      await tx.workoutPlan.create({ data: { userId: id, sessions } });
+      await tx.userModule.upsert({
+        where: { userId_key: { userId: id, key: 'SPORT' } },
+        create: { userId: id, key: 'SPORT', enabled: true },
+        update: {},
+      });
+    }
+    return true;
+  });
+  refresh();
+  revalidatePath('/sport/program');
+  return { ok };
+}
+
+/** Retire une séance du programme ; la dernière retirée, il n'y a plus de programme. */
+export async function deleteSessionAction(
+  sessionId: unknown,
+): Promise<{ ok: boolean }> {
+  const id = await userId();
+  const parsed = z.string().min(1).max(40).safeParse(sessionId);
+  if (!id || !parsed.success) return { ok: false };
+  const ok = await prisma.$transaction(async (tx) => {
+    const plan = await getActivePlan(id, tx);
+    const sessions = plan?.sessions.filter((s) => s.id !== parsed.data);
+    if (!plan || !sessions || sessions.length === plan.sessions.length)
+      return false;
+    await tx.workoutPlan.update({
+      where: { id: plan.id },
+      data: sessions.length > 0 ? { sessions } : { active: false },
+    });
+    return true;
+  });
+  refresh();
+  revalidatePath('/sport/program');
+  return { ok };
 }
 
 const setSchema = z.object({

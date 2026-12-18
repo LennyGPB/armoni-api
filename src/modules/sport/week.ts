@@ -69,11 +69,14 @@ export function buildWeek(
   }));
   const backlog: PlanSession[] = [];
 
+  // Prévue ce jour-là : le programme avait commencé, et la séance y était déjà.
+  const wasPlanned = (session: PlanSession, day: LocalDay) =>
+    (!planStart || day >= planStart) &&
+    (!session.since || day >= session.since);
+
   days.forEach((day, index) => {
-    const planned =
-      planStart && day < planStart
-        ? null
-        : (byDay.get(isoWeekday(day)) ?? null);
+    const slot = byDay.get(isoWeekday(day));
+    const planned = slot && wasPlanned(slot, day) ? slot : null;
     const entry = result[index];
     if (planned && doneIds.has(planned.id)) {
       entry.session = planned;
@@ -109,11 +112,10 @@ export function buildWeek(
   }
 
   const todayEntry = result.find((d) => d.day === today);
-  // Semaine du lancement : seules les séances à partir du premier jour comptent.
-  const planned =
-    planStart && planStart > start
-      ? sessions.filter((s) => shiftDay(start, s.day - 1) >= planStart).length
-      : sessions.length;
+  // Semaine du lancement : seules les séances à partir du premier jour (ou de leur ajout) comptent.
+  const planned = sessions.filter((s) =>
+    wasPlanned(s, shiftDay(start, s.day - 1)),
+  ).length;
   // Séances libres (sport hors programme) : comptent dans la semaine, sans dépasser le prévu.
   const free = inWeek.filter((w) => w.kind === 'FREE').length;
   return {

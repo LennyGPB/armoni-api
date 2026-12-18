@@ -182,7 +182,14 @@ export async function getSportOverview(
     yesterday.energy <= 2;
 
   let todaySession: TodaySession | null = null;
-  if (week.today) {
+  if (week.today?.session.custom) {
+    // Séance de l'utilisateur : ses chiffres, sans progression ni allègement automatiques.
+    todaySession = {
+      ...week.today.session,
+      moved: week.today.moved,
+      light: false,
+    };
+  } else if (week.today) {
     const keys = week.today.session.exercises.map((e) => e.key);
     const last = await lastPerformances(userId, keys);
     const exercises: Exercise[] = week.today.session.exercises.map(

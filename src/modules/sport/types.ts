@@ -44,6 +44,10 @@ export const planSessionSchema = z.object({
   durationMin: z.number().int().min(5).max(240),
   moment: z.enum(SPORT_MOMENTS).nullable(),
   exercises: z.array(exerciseSchema).min(1).max(10),
+  /** Créée ou modifiée par l'utilisateur : gardée telle quelle quand l'IA refait le programme. */
+  custom: z.boolean().optional(),
+  /** Jour local d'ajout : avant, elle n'était pas prévue (ni ratée, ni à rattraper). */
+  since: z.string().max(10).optional(),
 });
 export type PlanSession = z.infer<typeof planSessionSchema>;
 
