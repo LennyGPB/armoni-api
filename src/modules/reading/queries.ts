@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { getUserClock } from '../../daily/clock.js';
+import { dayBounds, localDay, shiftDay } from '../../daily/day.js';
 import { prisma } from '../../prisma/client.js';
 
 import { ensureCoverColors } from './catalog/cover-color.js';
@@ -137,6 +139,30 @@ export async function getLibrary(userId: string): Promise<LibraryEntry[]> {
           })
         : null,
   }));
+}
+
+/** Les 7 derniers jours (aujourd'hui compris) : a-t-il lu ? */
+export async function getReadingWeek(
+  userId: string,
+): Promise<{ day: string; read: boolean }[]> {
+  const clock = await getUserClock(userId);
+  const first = shiftDay(clock.today, -6);
+  const since = dayBounds(first, clock.timeZone).start;
+  const logs = await prisma.item.findMany({
+    where: {
+      userId,
+      type: 'READING_LOG',
+      OR: [{ date: { gte: since } }, { date: null, createdAt: { gte: since } }],
+    },
+    select: { date: true, createdAt: true },
+  });
+  const read = new Set(
+    logs.map((log) => localDay(log.date ?? log.createdAt, clock.timeZone)),
+  );
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = shiftDay(first, i);
+    return { day, read: read.has(day) };
+  });
 }
 
 export async function getActiveRecommendations(

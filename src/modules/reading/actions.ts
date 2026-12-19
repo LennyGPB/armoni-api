@@ -3,6 +3,7 @@ import { getLocale } from '../../rpc/next.js';
 import { z } from 'zod';
 
 import { auth } from '../../rpc/next.js';
+import { getUserClock } from '../../daily/clock.js';
 import { prisma } from '../../prisma/client.js';
 
 import {
@@ -10,6 +11,7 @@ import {
   needsRecommendations,
 } from './ai/recommend.js';
 import { resolveBook } from './catalog/index.js';
+import { logReadingSession } from './dump/execute.js';
 import { applyReadingEvent, type ReadingState } from './progress.js';
 import { NOTE_KINDS, READING_STATUSES } from './types.js';
 
@@ -114,6 +116,46 @@ export async function updateProgress(
     new Date(),
   );
   await prisma.userBook.update({ where: { id: entry.id }, data: next });
+  refresh(bookId);
+  return { ok: true };
+}
+
+const sessionSchema = z.object({
+  bookId: idSchema,
+  page: z.number().int().min(0).max(10000).nullable(),
+});
+
+/**
+ * Fin d'une lecture (mode lecture) : la page atteinte, ou null. Comme le dump : progression et
+ * session du jour (elle compte pour l'XP et les quêtes).
+ */
+export async function logReadingAction(
+  input: unknown,
+): Promise<ReadingActionResult> {
+  const id = await userId();
+  if (!id) return { ok: false, error: 'unauthorized' };
+  const parsed = sessionSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  const { bookId, page } = parsed.data;
+  const entry = await prisma.userBook.findUnique({
+    where: { userId_bookId: { userId: id, bookId } },
+    select: { book: { select: { title: true } } },
+  });
+  if (!entry) return { ok: false, error: 'not_found' };
+  const clock = await getUserClock(id);
+  await prisma.$transaction((tx) =>
+    logReadingSession(
+      tx,
+      {
+        userId: id,
+        locale: clock.locale,
+        timeZone: clock.timeZone,
+        dumpId: null,
+        now: new Date(),
+      },
+      { bookId, title: entry.book.title, pages: null, page, date: clock.today },
+    ),
+  );
   refresh(bookId);
   return { ok: true };
 }

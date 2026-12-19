@@ -216,20 +216,28 @@ export const readingDumpTools: ModuleDumpTools = {
 };
 
 /**
- * Session de lecture hors dump (check-in du soir : « T'as lu ce soir ? ») :
+ * Session de lecture hors dump (check-in du soir, mode lecture) :
  * même logique que le dump (progression + READING_LOG).
  */
 export async function logReadingSession(
   tx: Tx,
   ctx: LogContext,
-  input: { bookId: string; title: string; pages: number | null; date: string },
+  input: {
+    bookId: string;
+    title: string;
+    /** Pages lues ; ou `page`, la page atteinte. */
+    pages: number | null;
+    page?: number | null;
+    date: string;
+  },
 ): Promise<void> {
   const args = readingArgsSchemas.logReading.parse({
     book: input.title,
     author: null,
-    event: input.pages ? 'pages_read' : 'session',
+    event:
+      input.page != null ? 'at_page' : input.pages ? 'pages_read' : 'session',
     pages: input.pages,
-    page: null,
+    page: input.page ?? null,
     percent: null,
     note: null,
     date: input.date,

@@ -7,6 +7,7 @@ import {
   getActiveRecommendations,
   getBookDetail,
   getLibrary,
+  getReadingWeek,
 } from '../modules/reading/queries.js';
 
 const idSchema = z.string().min(1).max(64);
@@ -14,14 +15,15 @@ const idSchema = z.string().min(1).max(64);
 /** Lectures du module Reading (miroir des pages /reading de fluid-web). */
 @Controller('views/reading')
 export class ReadingViews {
-  /** Page principale : toute la bibliothèque (en cours compris) et les recos actives. */
+  /** Page principale : toute la bibliothèque (en cours compris), les recos actives et les 7 derniers jours. */
   @Get()
   async page(@CurrentUserId() userId: string) {
-    const [library, recos] = await Promise.all([
+    const [library, recos, week] = await Promise.all([
       getLibrary(userId),
       getActiveRecommendations(userId),
+      getReadingWeek(userId),
     ]);
-    return { library, recos };
+    return { library, recos, week };
   }
 
   /** Fiche d'un livre : le livre du catalogue, l'entrée de bibliothèque de l'utilisateur, notes, sessions. */
