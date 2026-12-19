@@ -2,6 +2,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpException,
@@ -64,6 +65,28 @@ export class MeController {
     body: z.infer<typeof preferencesSchema>,
   ) {
     await this.prisma.user.update({ where: { id: userId }, data: body });
+  }
+
+  /**
+   * Suppression définitive du compte : tout ce qui appartient à l'utilisateur part en cascade,
+   * sessions comprises (app et web). Les appels IA restent, anonymes (coûts, sans contenu).
+   */
+  @Delete()
+  @HttpCode(204)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async remove(@CurrentUserId() userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { email: true },
+      });
+      if (!user) return;
+      if (user.email)
+        await tx.verificationToken.deleteMany({
+          where: { identifier: user.email },
+        });
+      await tx.user.delete({ where: { id: userId } });
+    });
   }
 
   /** Après un changement de langue : traduit les textes déjà écrits (habitudes, portrait, quêtes…). */

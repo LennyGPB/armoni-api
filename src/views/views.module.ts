@@ -7,6 +7,7 @@ import { FoodViews } from './food.views.js';
 import { ProfileViews } from './profile.views.js';
 import { ProgressViews } from './progress.views.js';
 import { ReadingViews } from './reading.views.js';
+import { RemindersViews } from './reminders.views.js';
 import { ReviewViews } from './review.views.js';
 import { RoutinesViews } from './routines.views.js';
 import { SportViews } from './sport.views.js';
@@ -26,6 +27,7 @@ import { TravelViews } from './travel.views.js';
     BrainViews,
     ProgressViews,
     ProfileViews,
+    RemindersViews,
   ],
 })
 export class ViewsModule {}
