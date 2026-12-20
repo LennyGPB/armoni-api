@@ -28,6 +28,7 @@ Domaine porté de fluid-web : src/modules/registry.ts, src/profile/*, src/ai/* (
 
 ## Dump
 POST /dump {text, timeZone?} → actions proposées (6/min + 30 par heure), POST /dump/:id/confirm {actions} (revalidées, exécutées en une transaction), POST /dump/:id/cancel ; PUT /me/modules/:key {enabled}.
+POST /dump accepte aussi `photo` (JPEG base64, jamais enregistré, 20 par 24 h : `photo_quota`) et `link` {url, title?, text?} (page déjà lue par le téléphone : l'API n'ouvre jamais d'adresse) : src/dump/source.ts (propre à Armoni, consignes de l'IA comprises). Seul POST /dump accepte un gros corps (src/main.ts). `saveRecipe` range une recette dans FavoriteRecipe ; `idea` = inventée depuis une photo, écartée si elle contient un aliment à éviter.
 Logique copiée de fluid-web (imports réécrits, `.js`) : src/dump/* (lib/ai/dump), src/modules/<module>/* (services + dump/), src/daily/*, src/profile/apply.ts. Le client Prisma global de ce code est `src/prisma/client.ts` (même instance que PrismaService). Résumés traduits : src/dump/summary-messages.ts + src/common/icu.ts.
 
 ## Accueil
