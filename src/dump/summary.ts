@@ -49,6 +49,7 @@ export const SUMMARY_KEYS = [
   'updateFoodDiet',
   'updateFoodAvoid',
   'updateFoodDislike',
+  'saveRecipe',
   'addSavings',
   'checkHabit',
   'checkHabitNew',
@@ -180,6 +181,12 @@ export function summarizeAction(
       return t('addImportantDate', {
         title: action.args.title,
         date: formatDate(action.args.date, locale),
+      });
+    case 'saveRecipe':
+      return t('saveRecipe', {
+        title: truncate(action.args.title),
+        minutes: action.args.minutes,
+        idea: String(action.args.idea),
       });
     case 'updateFoodProfile':
       if (action.args.diet)

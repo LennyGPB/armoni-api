@@ -7,6 +7,7 @@ import { foodBriefSection } from './food/brief.js';
 import { travelBriefSection } from './travel/brief.js';
 import { enrichBudgetActions } from './budget/dump/enrich.js';
 import { budgetDumpTools } from './budget/dump/execute.js';
+import { enrichFoodActions } from './food/dump/enrich.js';
 import { foodDumpTools } from './food/dump/execute.js';
 import type { ModuleKey } from './keys.js';
 import { enrichReadingActions } from './reading/dump/enrich.js';
@@ -61,6 +62,7 @@ export const MODULE_SERVER: Partial<Record<ModuleKey, ModuleServerDefinition>> =
     FOOD: {
       key: 'FOOD',
       dumpTools: foodDumpTools,
+      enrichDump: enrichFoodActions,
       briefSection: foodBriefSection,
     },
     TRAVEL: {

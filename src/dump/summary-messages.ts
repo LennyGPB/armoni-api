@@ -52,6 +52,8 @@ export const SUMMARY_MESSAGES = {
       'Nouveau régime : {value, select, omnivore {omnivore} vegetarian {végétarien} vegan {végan} halal {halal} kosher {casher} noPork {sans porc} other {{value}}}',
     updateFoodAvoid: 'À éviter désormais : {value}',
     updateFoodDislike: "Tu n'aimes pas : {value}",
+    saveRecipe:
+      '{idea, select, true {Idée pour ce soir} other {Recette}} : {title} · {minutes} min',
     addBooking: 'Réservation : {title}',
     addBookingDate: 'Réservation : {title}, {date}',
     addTripMoment: 'Moment fort : {text}',
@@ -126,6 +128,8 @@ export const SUMMARY_MESSAGES = {
       'New diet: {value, select, omnivore {omnivore} vegetarian {vegetarian} vegan {vegan} halal {halal} kosher {kosher} noPork {no pork} other {{value}}}',
     updateFoodAvoid: 'To avoid from now on: {value}',
     updateFoodDislike: "You don't like: {value}",
+    saveRecipe:
+      '{idea, select, true {Idea for tonight} other {Recipe}}: {title} · {minutes} min',
     addBooking: 'Booking: {title}',
     addBookingDate: 'Booking: {title}, {date}',
     addTripMoment: 'Highlight: {text}',

@@ -24,6 +24,7 @@ import {
   summaryTranslator,
   type ModuleSuggestion,
 } from './run.js';
+import { historyText, PHOTO_DAILY_LIMIT, type DumpSource } from './source.js';
 import { summarizeAction } from './summary.js';
 import {
   isModuleAction,
@@ -63,7 +64,7 @@ export class DumpService {
 
   async create(
     userId: string,
-    input: string,
+    source: DumpSource,
     timeZone?: string,
   ): Promise<CreateDumpResult> {
     const since = new Date(Date.now() - 60 * 60 * 1000);
@@ -73,21 +74,38 @@ export class DumpService {
     if (recent >= RATE_LIMIT_PER_HOUR) {
       throw new HttpException('quota', HttpStatus.TOO_MANY_REQUESTS);
     }
+    if (source.photo) {
+      const photos = await this.prisma.dump.count({
+        where: {
+          userId,
+          inputType: 'PHOTO',
+          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+      });
+      if (photos >= PHOTO_DAILY_LIMIT)
+        throw new HttpException('photo_quota', HttpStatus.TOO_MANY_REQUESTS);
+    }
 
     await rememberTimeZone(userId, timeZone);
     const context = await getUserContext(userId);
     const { locale } = context;
 
     // L'entrée est enregistrée AVANT l'appel IA : elle n'est jamais perdue, même en cas d'échec.
+    // La photo, elle, n'est jamais gardée.
     const dump = await this.prisma.dump.create({
-      data: { userId, input, inputType: 'TEXT', status: 'PENDING' },
+      data: {
+        userId,
+        input: historyText(source),
+        inputType: source.photo ? 'PHOTO' : 'TEXT',
+        status: 'PENDING',
+      },
       select: { id: true },
     });
 
     let result: Awaited<ReturnType<typeof runDump>>;
     try {
       result = await runDump({
-        input,
+        ...source,
         locale,
         timeZone: context.timeZone,
         context,

@@ -120,7 +120,8 @@ function toCandidate(
         : null;
     }
     case 'addShoppingItem':
-    case 'updateFoodProfile': {
+    case 'updateFoodProfile':
+    case 'saveRecipe': {
       // Module Alimentation : normalisation dans src/modules/food/dump/definitions.ts.
       const normalized = normalizeFoodCall(call.toolName, call.input);
       return normalized

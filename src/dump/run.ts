@@ -23,6 +23,12 @@ import {
 } from './prompt.js';
 import { allowedTools, type ProposedAction } from './schemas.js';
 import {
+  LINK_GUIDE,
+  PHOTO_GUIDE,
+  sourceMessage,
+  type DumpSource,
+} from './source.js';
+import {
   buildDumpTools,
   SUGGEST_MODULE_TOOL,
   SUGGEST_MODULE_TOOL_NAME,
@@ -91,13 +97,14 @@ export function summarizeActions(
 }
 
 export async function runDump({
-  input,
+  text,
+  photo,
+  link,
   locale,
   timeZone,
   context,
   now = new Date(),
-}: {
-  input: string;
+}: DumpSource & {
   locale: Locale;
   timeZone: string;
   context: DumpUserContext;
@@ -105,6 +112,7 @@ export async function runDump({
 }): Promise<DumpRunResult> {
   const started = performance.now();
   const t = summaryTranslator(locale);
+  const message = sourceMessage({ text, link });
   const allowed = allowedTools(context.enabledModules);
   const offModules = MODULE_KEYS.filter(
     (key) => !context.enabledModules.includes(key),
@@ -131,8 +139,26 @@ export async function runDump({
           role: 'system',
           content: buildDumpContext({ now, timeZone, locale }),
         },
+        // Après les points de cache : un dump texte n'en paie rien.
+        ...[photo && PHOTO_GUIDE, link && LINK_GUIDE]
+          .filter((guide) => guide !== undefined)
+          .map((content) => ({ role: 'system' as const, content })),
       ],
-      messages: [{ role: 'user', content: input }],
+      messages: [
+        {
+          role: 'user',
+          content: photo
+            ? [
+                {
+                  type: 'file',
+                  mediaType: 'image/jpeg',
+                  data: { type: 'data', data: photo },
+                },
+                { type: 'text', text: message || 'Sort this photo.' },
+              ]
+            : message,
+        },
+      ],
       tools: {
         ...buildDumpTools(allowed),
         ...(offModules.length > 0
@@ -161,7 +187,12 @@ export async function runDump({
 
     const moduleSuggestions = parseModuleSuggestions(toolCalls, offModules);
     const { actions, dropped } = normalizeToolCalls(
-      toolCalls.filter((call) => call.toolName !== SUGGEST_MODULE_TOOL_NAME),
+      toolCalls.filter(
+        (call) =>
+          call.toolName !== SUGGEST_MODULE_TOOL_NAME &&
+          // Une photo ou une page ne dit rien de durable sur la personne.
+          !((photo || link) && call.toolName === 'suggestProfileUpdate'),
+      ),
       {
         now,
         timeZone,

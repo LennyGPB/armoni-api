@@ -59,6 +59,7 @@ export const TOOL_NAMES = [
   'addSavings',
   'addShoppingItem',
   'updateFoodProfile',
+  'saveRecipe',
   'logReading',
   'saveBookNote',
   'addBookToList',
@@ -115,6 +116,7 @@ export const TOOL_META: Record<
   addSavings: { itemType: null, module: 'BUDGET' },
   addShoppingItem: { itemType: null, module: 'FOOD' },
   updateFoodProfile: { itemType: null, module: 'FOOD' },
+  saveRecipe: { itemType: null, module: 'FOOD' },
   logReading: { itemType: 'READING_LOG', module: 'READING' },
   saveBookNote: { itemType: null, module: 'READING' },
   addBookToList: { itemType: null, module: 'READING' },
@@ -190,6 +192,7 @@ export const actionArgsSchemas = {
   // Module Alimentation : définitions dans src/modules/food/dump.
   addShoppingItem: foodArgsSchemas.addShoppingItem,
   updateFoodProfile: foodArgsSchemas.updateFoodProfile,
+  saveRecipe: foodArgsSchemas.saveRecipe,
   // Module Lecture : définitions dans src/modules/reading/dump.
   logReading: readingArgsSchemas.logReading,
   saveBookNote: readingArgsSchemas.saveBookNote,
@@ -282,6 +285,11 @@ export const proposedActionSchema = z
       ...actionBase,
       tool: z.literal('updateFoodProfile'),
       args: actionArgsSchemas.updateFoodProfile,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('saveRecipe'),
+      args: actionArgsSchemas.saveRecipe,
     }),
     z.object({
       ...actionBase,

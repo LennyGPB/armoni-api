@@ -3,6 +3,7 @@ import type { ProposedAction } from '../../../dump/schemas.js';
 import type { ModuleDumpTools } from '../../types.js';
 import { foodOwner } from '../household.js';
 import { getFoodSettings } from '../service.js';
+import { recipeSchema } from '../types.js';
 
 type Action<T extends ProposedAction['tool']> = Extract<
   ProposedAction,
@@ -46,6 +47,19 @@ export const foodDumpTools: ModuleDumpTools = {
         where: { userId_key: { userId: ctx.userId, key: 'FOOD' } },
         create: { userId: ctx.userId, key: 'FOOD', enabled: true, settings },
         update: { settings },
+      });
+    },
+  },
+  saveRecipe: {
+    execute: async (tx, ctx, action: Action<'saveRecipe'>) => {
+      // Rangée dans les recettes gardées ; la même, partagée deux fois, est remplacée.
+      const recipe = recipeSchema.parse(action.args);
+      const { userId } = ctx;
+      await tx.favoriteRecipe.deleteMany({
+        where: { userId, title: recipe.title },
+      });
+      await tx.favoriteRecipe.create({
+        data: { userId, title: recipe.title, recipe },
       });
     },
   },
