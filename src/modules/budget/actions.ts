@@ -278,7 +278,7 @@ export async function acceptRecurring(
   const parsed = z
     .object({
       label: z.string().trim().min(1).max(80),
-      amountMinor: z.number().int().positive(),
+      amountMinor: z.number().int().positive().max(100_000_000),
       dayOfMonth: z.number().int().min(1).max(31),
     })
     .safeParse(input);

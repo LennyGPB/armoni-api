@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isLocalDay } from '../../../daily/day.js';
+
 import {
   dateRefSchema,
   localTodayString,
@@ -121,7 +123,7 @@ const optionalText = (max: number) =>
     .max(max)
     .nullable()
     .transform((value) => (value ? value : null));
-const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const localDate = z.string().refine(isLocalDay);
 
 /** Livre retrouvé par le serveur à l'analyse (bibliothèque ou catalogue). */
 const resolvedBook = {

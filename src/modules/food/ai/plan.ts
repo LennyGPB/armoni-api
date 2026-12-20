@@ -219,8 +219,8 @@ ${instruction ? `\nThe user asks: "${instruction}"` : ''}`,
     const cleaned = clean(meals, settings);
     let kept = cleaned.kept;
     const rejected = cleaned.rejected;
-    // Un repas qui contient un aliment à éviter est remplacé (une tentative par repas).
-    for (const bad of rejected) {
+    // Un repas qui contient un aliment à éviter est remplacé (une tentative par repas, trois au plus).
+    for (const bad of rejected.slice(0, 3)) {
       const replacement = await suggestRecipe(
         clock,
         settings,

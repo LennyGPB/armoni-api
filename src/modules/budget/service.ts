@@ -132,15 +132,26 @@ export async function ensureSubscriptionCharges(
       startMonth: true,
     },
   });
-  for (const sub of subscriptions) {
-    const months = dueChargeMonths(sub.startMonth, sub.dayOfMonth, today);
-    if (months.length === 0) continue;
-    const existing = await prisma.expense.findMany({
-      where: { subscriptionId: sub.id, chargeMonth: { in: months } },
-      select: { chargeMonth: true },
-    });
-    const done = new Set(existing.map((e) => e.chargeMonth));
-    for (const month of months.filter((m) => !done.has(m))) {
+  const due = subscriptions
+    .map((sub) => ({
+      sub,
+      months: dueChargeMonths(sub.startMonth, sub.dayOfMonth, today),
+    }))
+    .filter(({ months }) => months.length > 0);
+  if (due.length === 0) return;
+  // Une seule lecture pour tous les abonnements (appelé à chaque affichage du budget).
+  const existing = await prisma.expense.findMany({
+    where: {
+      subscriptionId: { in: due.map(({ sub }) => sub.id) },
+      chargeMonth: { in: [...new Set(due.flatMap(({ months }) => months))] },
+    },
+    select: { subscriptionId: true, chargeMonth: true },
+  });
+  const done = new Set(
+    existing.map((e) => `${e.subscriptionId}:${e.chargeMonth}`),
+  );
+  for (const { sub, months } of due) {
+    for (const month of months.filter((m) => !done.has(`${sub.id}:${m}`))) {
       await createExpense(userId, {
         date: chargeDay(month, sub.dayOfMonth),
         kind: 'EXPENSE',

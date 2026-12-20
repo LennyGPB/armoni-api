@@ -1,6 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { UserClock } from '../../daily/clock.js';
 import { dayToDbDate, dbDateToDay, type LocalDay } from '../../daily/day.js';
+import { lockFor } from '../../common/lock.js';
 import { prisma } from '../../prisma/client.js';
 import { isoWeekday, weekStart } from '../routines/streak.js';
 
@@ -57,12 +58,30 @@ export async function getActiveMealPlan(
     : null;
 }
 
-export async function saveMeals(
-  planId: string,
-  meals: Meal[],
-  db: Db = prisma,
-) {
-  await db.mealPlan.update({ where: { id: planId }, data: { meals } });
+/**
+ * Modifie les repas de la semaine à partir de leur dernière version (deux changements
+ * rapprochés ne s'effacent pas), puis la liste de courses si besoin. Null : pas de planning.
+ */
+export async function updateMeals(
+  userId: string,
+  change: (meals: Meal[]) => Meal[],
+  shopping?: { people: number },
+): Promise<ActiveMealPlan | null> {
+  return prisma.$transaction(
+    async (tx) => {
+      await lockFor(tx, 'meals', userId);
+      const plan = await getActiveMealPlan(userId, tx);
+      if (!plan) return null;
+      const next = { ...plan, meals: change(plan.meals) };
+      await tx.mealPlan.update({
+        where: { id: plan.id },
+        data: { meals: next.meals },
+      });
+      if (shopping) await syncPlanShopping(userId, next, shopping.people, tx);
+      return next;
+    },
+    { timeout: 15_000 },
+  );
 }
 
 /**

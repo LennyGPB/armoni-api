@@ -30,11 +30,21 @@ export async function cachedSearch(
     const parsed = z.array(candidateSchema).safeParse(hit.results);
     if (parsed.success) return parsed.data;
   }
-  const results = await search();
+  let results: BookCandidate[];
+  try {
+    results = await search();
+  } catch {
+    return []; // Catalogue en panne : rien en cache, la prochaine recherche réessaiera.
+  }
   const data = {
     results: results as unknown as Prisma.InputJsonValue,
     expiresAt: new Date(Date.now() + TTL_MS),
   };
+  // Ménage occasionnel des recherches périmées.
+  if (Math.random() < 0.01)
+    void prisma.bookSearchCache
+      .deleteMany({ where: { expiresAt: { lt: new Date() } } })
+      .catch(() => undefined);
   await prisma.bookSearchCache.upsert({
     where: { key },
     create: { key, ...data },

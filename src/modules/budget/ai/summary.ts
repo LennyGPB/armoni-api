@@ -8,6 +8,7 @@ import { env } from '../../../config/env.js';
 import { getUserContext } from '../../../ai/context.js';
 import { classifyAiError } from '../../../ai/ai.js';
 import { summarizeUsage } from '../../../ai/ai.js';
+import { allowRequest } from '../../../common/rate-limit.js';
 import { prisma } from '../../../prisma/client.js';
 
 import { periodTotals, change } from '../totals.js';
@@ -128,6 +129,10 @@ export async function getMonthSummary(
   )
     return { figures, text: cached.text };
   if (figures.expenseCount === 0) return { figures, text: null };
+  // Échec récent : on ne relance pas l'IA à chaque ouverture de l'écran.
+  const retry = `budget-summary:${userId}:${month}`;
+  if (!allowRequest(retry, 2, 60 * 60_000))
+    return { figures, text: cached?.text ?? null };
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const started = performance.now();

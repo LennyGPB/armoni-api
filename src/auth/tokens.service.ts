@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 60 * 24 * 3600 * 1000;
+const REUSE_GRACE_MS = 60_000;
 /** Préfixe des sessions mobiles dans la table Session (partagée avec fluid-web). */
 const PREFIX = 'mobile:';
 
@@ -21,7 +22,7 @@ function digest(token: string) {
 
 /**
  * Jetons : accès JWT court (15 min, HS256) + refresh opaque (60 jours), stocké HACHÉ en base
- * et à usage unique (rotation à chaque rafraîchissement).
+ * et renouvelé à chaque rafraîchissement (l'ancien expire une minute après).
  */
 @Injectable()
 export class TokensService {
@@ -47,17 +48,29 @@ export class TokensService {
   }
 
   async refresh(refreshToken: string): Promise<TokenPair> {
-    // Suppression atomique : un même jeton ne peut servir qu'une fois, même en parallèle.
     const sessionToken = digest(refreshToken);
     const session = await this.prisma.session.findUnique({
       where: { sessionToken },
+      select: { userId: true, expires: true },
     });
-    const deleted = await this.prisma.session.deleteMany({
-      where: { sessionToken },
-    });
-    if (!session || deleted.count === 0 || session.expires < new Date()) {
+    const now = new Date();
+    if (!session || session.expires < now)
       throw new UnauthorizedException('invalid_refresh_token');
-    }
+    // L'ancien jeton reste accepté une minute : si la réponse se perd (tunnel, app fermée),
+    // le téléphone peut redemander sans être déconnecté. Puis il est purgé.
+    const grace = new Date(now.getTime() + REUSE_GRACE_MS);
+    if (session.expires > grace)
+      await this.prisma.session.updateMany({
+        where: { sessionToken, expires: { gt: grace } },
+        data: { expires: grace },
+      });
+    await this.prisma.session.deleteMany({
+      where: {
+        userId: session.userId,
+        sessionToken: { startsWith: PREFIX },
+        expires: { lt: now },
+      },
+    });
     return this.issue(session.userId);
   }
 

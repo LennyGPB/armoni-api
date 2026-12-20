@@ -236,31 +236,34 @@ export class DumpService {
     }));
 
     try {
-      await this.prisma.$transaction(async (tx) => {
-        // Garde contre la double validation (double tap).
-        const { count } = await tx.dump.updateMany({
-          where: { id: dump.id, userId, status: 'PENDING' },
-          data: { status: 'CONFIRMED' },
-        });
-        if (count !== 1) throw new Error('dump_not_pending');
-        if (items.length > 0) await tx.item.createMany({ data: items });
-        const executeContext = {
-          ...moduleContext,
-          dumpId: dump.id,
-          now: new Date(),
-        };
-        for (const { action, tool } of prepared) {
-          await tool.execute(tx, executeContext, action);
-        }
-        for (const action of accepted)
-          await acceptSuggestion(tx, userId, action);
-        if (dismissedIds.length > 0) {
-          await tx.profileSuggestion.updateMany({
-            where: { id: { in: dismissedIds }, userId },
-            data: { status: 'DISMISSED' },
+      await this.prisma.$transaction(
+        async (tx) => {
+          // Garde contre la double validation (double tap).
+          const { count } = await tx.dump.updateMany({
+            where: { id: dump.id, userId, status: 'PENDING' },
+            data: { status: 'CONFIRMED' },
           });
-        }
-      });
+          if (count !== 1) throw new Error('dump_not_pending');
+          if (items.length > 0) await tx.item.createMany({ data: items });
+          const executeContext = {
+            ...moduleContext,
+            dumpId: dump.id,
+            now: new Date(),
+          };
+          for (const { action, tool } of prepared) {
+            await tool.execute(tx, executeContext, action);
+          }
+          for (const action of accepted)
+            await acceptSuggestion(tx, userId, action);
+          if (dismissedIds.length > 0) {
+            await tx.profileSuggestion.updateMany({
+              where: { id: { in: dismissedIds }, userId },
+              data: { status: 'DISMISSED' },
+            });
+          }
+        },
+        { timeout: 15_000 },
+      );
     } catch (error) {
       if (error instanceof Error && error.message === 'dump_not_pending') {
         throw new NotFoundException('not_found');

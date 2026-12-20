@@ -102,7 +102,7 @@ export class BrainController {
       });
       if (answer.unknownNumbers.length > 0)
         this.logger.warn(
-          `nombres absents des outils : ${answer.unknownNumbers.join(', ')}`,
+          `nombres absents des outils : ${answer.unknownNumbers.length}`,
         );
       const aiCallId = await recordAiCall({
         userId,

@@ -5,6 +5,13 @@
  */
 const hits = new Map<string, number[]>();
 
+/** Limite déjà atteinte ? Sans compter cet appel. */
+export function tooMany(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const recent = (hits.get(key) ?? []).filter((time) => now - time < windowMs);
+  return recent.length >= limit;
+}
+
 export function allowRequest(
   key: string,
   limit: number,

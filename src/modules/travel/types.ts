@@ -56,8 +56,8 @@ export const destinationSchema = z.object({
   reason: z.string().trim().max(400),
   bestPeriod: z.string().trim().max(80),
   /** Estimation indicative (devise principale, unités entières). */
-  budgetMin: z.number().nonnegative(),
-  budgetMax: z.number().nonnegative(),
+  budgetMin: z.number().nonnegative().max(1_000_000),
+  budgetMax: z.number().nonnegative().max(1_000_000),
   highlights: z.array(z.string().trim().max(80)).max(5),
 });
 export type DestinationIdea = z.infer<typeof destinationSchema>;

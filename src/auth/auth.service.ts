@@ -1,10 +1,13 @@
 import {
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 
 import { dummyHash, hashPassword, verifyPassword } from '../common/password.js';
+import { allowRequest, tooMany } from '../common/rate-limit.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { SignInDto, SignUpDto } from './auth.schemas.js';
@@ -79,6 +82,10 @@ export class AuthService {
   }
 
   async signIn(dto: SignInDto): Promise<TokenPair> {
+    // Essais ratés limités par compte aussi (attaque répartie sur plusieurs adresses IP).
+    const failures = `sign-in:${dto.email.trim().toLowerCase()}`;
+    if (tooMany(failures, 10, 15 * 60_000))
+      throw new HttpException('rate_limited', HttpStatus.TOO_MANY_REQUESTS);
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
       select: { id: true, passwordHash: true },
@@ -88,8 +95,10 @@ export class AuthService {
       dto.password,
       user?.passwordHash ?? (await dummyHash()),
     );
-    if (!user?.passwordHash || !ok)
+    if (!user?.passwordHash || !ok) {
+      allowRequest(failures, 10, 15 * 60_000);
       throw new UnauthorizedException('invalid_credentials');
+    }
     return this.tokens.issue(user.id);
   }
 
@@ -122,12 +131,14 @@ export class AuthService {
       if (existing) {
         // Email jamais confirmé : un mot de passe a pu être posé par quelqu'un d'autre
         // (pré-détournement de compte). Le vrai titulaire arrive : on l'efface.
-        await tx.user.update({
-          where: { id: existing.id },
-          data: existing.emailVerified
-            ? {}
-            : { emailVerified: new Date(), passwordHash: null },
-        });
+        if (!existing.emailVerified) {
+          await tx.user.update({
+            where: { id: existing.id },
+            data: { emailVerified: new Date(), passwordHash: null },
+          });
+          // Ses sessions aussi : sinon il resterait connecté au compte.
+          await tx.session.deleteMany({ where: { userId: existing.id } });
+        }
         id = existing.id;
       } else {
         const created = await tx.user.create({

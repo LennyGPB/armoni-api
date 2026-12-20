@@ -309,7 +309,7 @@ export async function ensureReview(userId: string): Promise<ReviewView | null> {
           error: writing.error,
         });
     if (writing.ok && writing.issues.length > 0)
-      console.warn('[review] nombres absents des faits', writing.issues);
+      console.warn('[review] nombres absents des faits', writing.issues.length);
     const summary =
       writing.ok && writing.issues.length === 0 ? writing.summary : '';
     const proposals = writing.ok ? writing.intentions : [];

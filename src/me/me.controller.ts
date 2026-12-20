@@ -85,6 +85,8 @@ export class MeController {
         await tx.verificationToken.deleteMany({
           where: { identifier: user.email },
         });
+      // Sans lien vers User dans le schéma : pas de cascade.
+      await tx.budgetSummary.deleteMany({ where: { userId } });
       await tx.user.delete({ where: { id: userId } });
     });
   }

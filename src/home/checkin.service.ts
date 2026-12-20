@@ -10,7 +10,8 @@ import {
 import { getUserClock } from '../daily/clock.js';
 import { dayToDbDate } from '../daily/day.js';
 import { postponedDate } from '../daily/tasks.js';
-import { getActiveMealPlan, saveMeals } from '../modules/food/service.js';
+import { lockFor } from '../common/lock.js';
+import { updateMeals } from '../modules/food/service.js';
 import { logReadingSession } from '../modules/reading/dump/execute.js';
 import { checkHabitOn } from '../modules/routines/service.js';
 import { saveWorkout } from '../modules/sport/service.js';
@@ -65,6 +66,14 @@ export type CheckinInput = z.output<typeof checkinSchema>;
 
 const taskDataSchema = z.object({ time: z.string().nullish() }).catch({});
 
+/** Ce qu'un premier check-in du jour a déjà enregistré. */
+const previousSchema = z
+  .object({
+    reading: z.object({ answer: z.string() }).nullish(),
+    workout: z.object({ done: z.boolean() }).nullish(),
+  })
+  .catch({});
+
 @Injectable()
 export class CheckinService {
   constructor(private readonly prisma: PrismaService) {}
@@ -78,16 +87,12 @@ export class CheckinService {
     input: CheckinInput,
   ): Promise<{ checkinId: string }> {
     const { mood, energy, reading, tasks, habits, workout, meal } = input;
-    if (meal) {
-      const plan = await getActiveMealPlan(userId);
-      if (plan?.meals.some((m) => m.id === meal.mealId))
-        await saveMeals(
-          plan.id,
-          plan.meals.map((m) =>
-            m.id === meal.mealId ? { ...m, status: meal.status } : m,
-          ),
-        );
-    }
+    if (meal)
+      await updateMeals(userId, (meals) =>
+        meals.map((m) =>
+          m.id === meal.mealId ? { ...m, status: meal.status } : m,
+        ),
+      );
     const clock = await getUserClock(userId);
     const now = new Date();
 
@@ -114,7 +119,20 @@ export class CheckinService {
       .map((task) => task.id);
 
     const checkin = await this.prisma.$transaction(async (tx) => {
-      if (reading && book) {
+      // Refaire le check-in (double tap, renvoi après une coupure) ne compte rien deux fois.
+      await lockFor(tx, 'checkin', userId);
+      const before = previousSchema.parse(
+        (
+          await tx.checkin.findUnique({
+            where: {
+              userId_date: { userId, date: dayToDbDate(clock.today) },
+            },
+            select: { answers: true },
+          })
+        )?.answers ?? {},
+      );
+      const alreadyRead = before.reading && before.reading.answer !== 'no';
+      if (reading && book && !alreadyRead) {
         await logReadingSession(
           tx,
           {
@@ -158,7 +176,7 @@ export class CheckinService {
       for (const habit of habits)
         if (habit.outcome === 'done')
           await checkHabitOn(userId, habit.id, clock.today, 'CHECKIN', tx);
-      if (workout?.done) {
+      if (workout?.done && !before.workout?.done) {
         await saveWorkout(
           userId,
           {

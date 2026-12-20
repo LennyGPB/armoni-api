@@ -33,6 +33,28 @@ export async function enrichReadingActions(
   const proposedAdds = new Set<string>();
   const result: ProposedAction[] = [];
 
+  // Les livres inconnus sont cherchés ensemble (réseau), un seul appel par titre.
+  const lookups = new Map<string, ReturnType<typeof resolveBook>>();
+  const lookup = (title: string, author: string | null) => {
+    const key = `${title}|${author ?? ''}`.toLowerCase();
+    let running = lookups.get(key);
+    if (!running) {
+      running = resolveBook(
+        { title, author },
+        { locale: ctx.locale, create: false },
+      );
+      running.catch(() => undefined); // l'erreur est traitée là où on l'attend
+      lookups.set(key, running);
+    }
+    return running;
+  };
+  for (const action of actions)
+    if (
+      isReading(action) &&
+      !findBestTitleMatch(action.args.book, books, (book) => book.title)
+    )
+      void lookup(action.args.book, action.args.author);
+
   for (const action of actions) {
     if (!isReading(action)) {
       result.push(action);
@@ -59,10 +81,7 @@ export async function enrichReadingActions(
 
     let found = null;
     try {
-      found = await resolveBook(
-        { title: action.args.book, author: action.args.author },
-        { locale: ctx.locale, create: false },
-      );
+      found = await lookup(action.args.book, action.args.author);
     } catch (error) {
       console.warn("[reading] livre non retrouvé à l'analyse", error);
     }

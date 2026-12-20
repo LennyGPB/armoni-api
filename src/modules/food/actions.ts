@@ -11,8 +11,7 @@ import { moveMeal } from './plan.js';
 import {
   getActiveMealPlan,
   getFoodSettings,
-  saveMeals,
-  syncPlanShopping,
+  updateMeals,
 } from './service.js';
 import { AISLES, MEAL_STATUSES, recipeSchema, type Recipe } from './types.js';
 
@@ -94,11 +93,14 @@ export async function swapMeal(
     `Replace "${meal.recipe.title}" (${meal.slot.toLowerCase()}) with something different.${parsedWish.data ? ` The user says: "${parsedWish.data}".` : ''} Other meals this week: ${others}.`,
   );
   if (!recipe) return { ok: false, error: 'ai' };
-  const meals = plan.meals.map((m) =>
-    m.id === meal.id ? { ...m, recipe, status: 'PLANNED' as const } : m,
+  await updateMeals(
+    uid,
+    (meals) =>
+      meals.map((m) =>
+        m.id === meal.id ? { ...m, recipe, status: 'PLANNED' as const } : m,
+      ),
+    settings,
   );
-  await saveMeals(plan.id, meals);
-  await syncPlanShopping(uid, { ...plan, meals }, settings.people);
   refresh();
   return { ok: true };
 }
@@ -113,9 +115,10 @@ export async function moveMealAction(
   const parsedDay = z.number().int().min(1).max(7).safeParse(day);
   if (!uid || !parsedId.success || !parsedDay.success)
     return { ok: false, error: 'invalid' };
-  const plan = await getActiveMealPlan(uid);
+  const plan = await updateMeals(uid, (meals) =>
+    moveMeal(meals, parsedId.data, parsedDay.data),
+  );
   if (!plan) return { ok: false, error: 'invalid' };
-  await saveMeals(plan.id, moveMeal(plan.meals, parsedId.data, parsedDay.data));
   refresh();
   return { ok: true };
 }
@@ -130,17 +133,18 @@ export async function setMealStatus(
   const parsedStatus = z.enum(MEAL_STATUSES).safeParse(status);
   if (!uid || !parsedId.success || !parsedStatus.success)
     return { ok: false, error: 'invalid' };
-  const [plan, settings] = await Promise.all([
-    getActiveMealPlan(uid),
-    getFoodSettings(uid),
-  ]);
-  if (!plan) return { ok: false, error: 'invalid' };
-  const meals = plan.meals.map((m) =>
-    m.id === parsedId.data ? { ...m, status: parsedStatus.data } : m,
+  const settings = await getFoodSettings(uid);
+  const plan = await updateMeals(
+    uid,
+    (meals) =>
+      meals.map((m) =>
+        m.id === parsedId.data ? { ...m, status: parsedStatus.data } : m,
+      ),
+    parsedStatus.data === 'OUT' || parsedStatus.data === 'PLANNED'
+      ? settings
+      : undefined,
   );
-  await saveMeals(plan.id, meals);
-  if (parsedStatus.data === 'OUT' || parsedStatus.data === 'PLANNED')
-    await syncPlanShopping(uid, { ...plan, meals }, settings.people);
+  if (!plan) return { ok: false, error: 'invalid' };
   refresh();
   return { ok: true };
 }
@@ -176,23 +180,26 @@ export async function applyFavorite(
   const parsedMeal = id.safeParse(mealId);
   if (!uid || !parsedFav.success || !parsedMeal.success)
     return { ok: false, error: 'invalid' };
-  const [favorite, plan, settings] = await Promise.all([
+  const [favorite, settings] = await Promise.all([
     prisma.favoriteRecipe.findFirst({
       where: { id: parsedFav.data, userId: uid },
       select: { recipe: true },
     }),
-    getActiveMealPlan(uid),
     getFoodSettings(uid),
   ]);
   const recipe = recipeSchema.safeParse(favorite?.recipe);
-  if (!plan || !recipe.success) return { ok: false, error: 'invalid' };
-  const meals = plan.meals.map((m) =>
-    m.id === parsedMeal.data
-      ? { ...m, recipe: recipe.data, status: 'PLANNED' as const }
-      : m,
+  if (!recipe.success) return { ok: false, error: 'invalid' };
+  const plan = await updateMeals(
+    uid,
+    (meals) =>
+      meals.map((m) =>
+        m.id === parsedMeal.data
+          ? { ...m, recipe: recipe.data, status: 'PLANNED' as const }
+          : m,
+      ),
+    settings,
   );
-  await saveMeals(plan.id, meals);
-  await syncPlanShopping(uid, { ...plan, meals }, settings.people);
+  if (!plan) return { ok: false, error: 'invalid' };
   refresh();
   return { ok: true };
 }

@@ -14,6 +14,15 @@ export function runAsUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
   return store.run({ userId }, fn);
 }
 
+/** Version synchrone, pour le contexte d'une requête entière. */
+export function runWithUser<T>(userId: string, fn: () => T): T {
+  return store.run({ userId }, fn);
+}
+
+export function currentUserId(): string | null {
+  return store.getStore()?.userId ?? null;
+}
+
 /** `auth()` de NextAuth : la session de l'utilisateur de la requête. */
 export async function auth(): Promise<{ user: { id: string } } | null> {
   const ctx = store.getStore();

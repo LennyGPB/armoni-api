@@ -3,11 +3,11 @@ import { z } from 'zod';
 
 import { auth } from '../rpc/next.js';
 import { getUserClock } from '../daily/clock.js';
-import { localInstant, localTime, shiftDay } from '../daily/day.js';
+import { isLocalDay, localInstant, localTime, shiftDay } from '../daily/day.js';
 import { prisma } from '../prisma/client.js';
 import { completeReview, skipReview } from '../review/service.js';
 
-const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const daySchema = z.string().refine(isLocalDay);
 
 async function userId(): Promise<string | null> {
   const session = await auth();

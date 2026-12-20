@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { AuthModule } from './auth/auth.module.js';
@@ -7,6 +7,7 @@ import { BooksController } from './books/books.controller.js';
 import { BooksService } from './books/books.service.js';
 import { env } from './config/env.js';
 import { BrainModule } from './brain/brain.module.js';
+import { UserContextInterceptor } from './common/user-context.interceptor.js';
 import { BudgetModule } from './budget/budget.module.js';
 import { DumpModule } from './dump/dump.module.js';
 import { HomeModule } from './home/home.module.js';
@@ -36,6 +37,10 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ViewsModule,
   ],
   controllers: [MeController, HealthController, BooksController],
-  providers: [BooksService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    BooksService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: UserContextInterceptor },
+  ],
 })
 export class AppModule {}

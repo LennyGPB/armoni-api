@@ -104,8 +104,9 @@ export class BooksService {
       try {
         return await this.openLibrary(q);
       } catch {
+        // Panne : pas de résultat, et surtout rien en cache (sinon 7 jours de « rien trouvé »).
         this.logger.warn('Open Library indisponible');
-        return [];
+        return null;
       }
     });
 
@@ -139,7 +140,7 @@ export class BooksService {
 
   private async cached(
     key: string,
-    search: () => Promise<Candidate[]>,
+    search: () => Promise<Candidate[] | null>,
   ): Promise<Candidate[]> {
     const hit = await this.prisma.bookSearchCache.findUnique({
       where: { key },
@@ -149,6 +150,7 @@ export class BooksService {
       if (parsed.success) return parsed.data;
     }
     const results = await search();
+    if (!results) return [];
     const data = {
       results: results as unknown as Prisma.InputJsonValue,
       expiresAt: new Date(Date.now() + TTL_MS),

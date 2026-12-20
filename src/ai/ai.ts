@@ -4,10 +4,12 @@ import {
   LoadAPIKeyError,
   NoObjectGeneratedError,
   RetryError,
+  wrapLanguageModel,
   type LanguageModelUsage,
 } from 'ai';
 
 import { env } from '../config/env.js';
+import { takeAiCall } from './budget.js';
 
 /**
  * Provider IA (clé lue depuis la config validée, jamais exposée), erreurs normalisées
@@ -22,7 +24,17 @@ export function aiModel() {
     throw new AiError('config', 'ANTHROPIC_API_KEY manquante.');
   }
   provider ??= createAnthropic({ apiKey: ANTHROPIC_API_KEY });
-  return provider(AI_MODEL);
+  return wrapLanguageModel({
+    model: provider(AI_MODEL),
+    middleware: {
+      specificationVersion: 'v4',
+      wrapGenerate: async ({ doGenerate }) => {
+        if (!(await takeAiCall()))
+          throw new AiError('rate_limited', 'plafond quotidien atteint');
+        return doGenerate();
+      },
+    },
+  });
 }
 
 // ─── Erreurs ─────────────────────────────────────────────────

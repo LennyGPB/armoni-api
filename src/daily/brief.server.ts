@@ -5,6 +5,7 @@ import { recordAiCall } from '../ai/calls.js';
 import { getUserContext } from '../ai/context.js';
 import { writeFaithfulBrief } from '../brief/generate.js';
 import { briefContentSchema, type BriefContent } from '../brief/schema.js';
+import { allowRequest, tooMany } from '../common/rate-limit.js';
 import { prisma } from '../prisma/client.js';
 
 import type { UserClock } from './clock.js';
@@ -142,6 +143,9 @@ async function prepareBrief(clock: UserClock, day: LocalDay) {
     collectBriefFacts(clock, day),
     getUserContext(clock.userId),
   ]);
+  // L'IA vient d'échouer : brief de secours, sans la rappeler à chaque ouverture.
+  if (tooMany(`brief-fail:${clock.userId}`, 2, 10 * 60_000))
+    throw new AiUnavailable(facts);
   const result = await writeFaithfulBrief({
     facts,
     profileText: context.profileText,
@@ -159,8 +163,10 @@ async function prepareBrief(clock: UserClock, day: LocalDay) {
     if (attempt.ok) aiCallId = id;
   }
   // Aucune réponse de l'IA (panne, crédits) : ne rien figer, réessayer plus tard.
-  if (result.attempts.every((attempt) => !attempt.ok))
+  if (result.attempts.every((attempt) => !attempt.ok)) {
+    allowRequest(`brief-fail:${clock.userId}`, 2, 10 * 60_000);
     throw new AiUnavailable(facts);
+  }
   return { facts, content: result.content, aiCallId };
 }
 

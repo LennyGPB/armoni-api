@@ -41,6 +41,9 @@ const schema = z.object({
   AI_MODEL: z.string().trim().min(1).default('claude-sonnet-5-5'),
   /** Plafond d'appels IA « portrait » par utilisateur et par 24 h (coût). */
   AI_PROFILE_DAILY_LIMIT: z.coerce.number().int().positive().default(8),
+  /** Plafonds de sécurité sur 24 h, tous usages confondus : par utilisateur, puis pour toute l'API. */
+  AI_USER_DAILY_LIMIT: z.coerce.number().int().positive().default(150),
+  AI_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().default(5000),
   /** Recherche de livres : Google Books si la clé est là, sinon Open Library. */
   GOOGLE_BOOKS_API_KEY: z.string().default(''),
 });

@@ -1,3 +1,4 @@
+import { errorName } from '../../common/error-name.js';
 import { revalidatePath } from '../../rpc/next.js';
 import { getLocale } from '../../rpc/next.js';
 import { z } from 'zod';
@@ -324,7 +325,7 @@ export async function refreshRecommendations(): Promise<ReadingActionResult> {
   try {
     await generateRecommendations(id);
   } catch (error) {
-    console.error('[reading] recos', error);
+    console.error('[reading] recos', errorName(error));
     return { ok: false, error: 'failed' };
   }
   refresh();

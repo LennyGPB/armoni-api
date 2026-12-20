@@ -1,5 +1,6 @@
 import type { Book } from '../../../generated/prisma/client.js';
 import type { Locale } from '../../../common/locale.js';
+import { currentUserId } from '../../../rpc/next.js';
 import { prisma } from '../../../prisma/client.js';
 
 import {
@@ -61,6 +62,9 @@ function dedupe(candidates: BookCandidate[]): BookCandidate[] {
   });
 }
 
+/** Panne du catalogue : renvoyée comme « aucun résultat », mais jamais gardée en cache. */
+export class CatalogDown extends Error {}
+
 async function googleThenOpenLibrary(
   google: (() => Promise<BookCandidate[]>) | null,
   openLibrary: () => Promise<BookCandidate[]>,
@@ -80,7 +84,7 @@ async function googleThenOpenLibrary(
     return await openLibrary();
   } catch (error) {
     console.warn('[reading] Open Library indisponible', error);
-    return [];
+    throw new CatalogDown();
   }
 }
 
@@ -210,14 +214,26 @@ export async function resolveBook(
     normalizeTitle(title)
       .split(' ')
       .find((w) => w.length > 2) ?? title;
+  // Seulement des fiches vérifiées (catalogue) ou les siennes : une fiche saisie à la main par
+  // quelqu'un d'autre ne doit pas apparaître chez les autres.
+  const userId = currentUserId();
   const local = await prisma.book.findMany({
-    where: { title: { contains: firstWord, mode: 'insensitive' } },
+    where: {
+      title: { contains: firstWord, mode: 'insensitive' },
+      OR: [
+        { googleBooksId: { not: null } },
+        { openLibraryId: { not: null } },
+        ...(userId ? [{ userBooks: { some: { userId } } }] : []),
+      ],
+    },
     take: 30,
   });
-  const localMatch = local.find(
-    (b) =>
-      titleScore(title, b.title) >= 0.9 && authorMatches(author, b.authors),
-  );
+  const localMatch = local
+    .map((book) => ({ book, score: titleScore(title, book.title) }))
+    .filter(
+      ({ book, score }) => score >= 0.9 && authorMatches(author, book.authors),
+    )
+    .sort((a, b) => b.score - a.score)[0]?.book;
   if (localMatch) return localMatch;
 
   const candidate = pickCandidate(

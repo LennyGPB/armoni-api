@@ -1,3 +1,4 @@
+import { errorName } from '../common/error-name.js';
 import { Controller, Get } from '@nestjs/common';
 
 import { CurrentUserId } from '../common/current-user.decorator.js';
@@ -156,7 +157,7 @@ export class CardsViews {
           return { key, data: await CARDS[key as ModuleKey](userId, clock) };
         } catch (error) {
           // Une carte en échec ne doit pas priver l'utilisateur des autres.
-          console.error('[cards]', key, error);
+          console.error('[cards]', key, errorName(error));
           return { key, data: null };
         }
       }),

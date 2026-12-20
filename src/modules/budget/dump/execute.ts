@@ -11,25 +11,34 @@ type Action<T extends ProposedAction['tool']> = Extract<
   { tool: T }
 >;
 
+/** Taux lus avant la transaction : aucun appel réseau pendant qu'elle est ouverte. */
+const rates = new WeakMap<object, number>();
+async function prepareRate(
+  userId: string,
+  action: Action<'logExpense'> | Action<'addSavings'>,
+): Promise<number> {
+  const known = rates.get(action);
+  if (known !== undefined) return known;
+  const rate = await getRate(
+    action.args.date,
+    action.args.currency,
+    await getMainCurrency(userId),
+  );
+  rates.set(action, rate);
+  return rate;
+}
+
 /** Outils du dump du module Budget. */
 export const budgetDumpTools: ModuleDumpTools = {
   logExpense: {
     // Avant la transaction : le taux du jour est récupéré (et mis en cache).
     prepare: async (ctx, action: Action<'logExpense'>) => {
-      await getRate(
-        action.args.date,
-        action.args.currency,
-        await getMainCurrency(ctx.userId),
-      );
+      await prepareRate(ctx.userId, action);
       return action;
     },
     execute: async (tx, ctx, action: Action<'logExpense'>) => {
       const a = action.args;
-      const rate = await getRate(
-        a.date,
-        a.currency,
-        await getMainCurrency(ctx.userId, tx),
-      );
+      const rate = await prepareRate(ctx.userId, action);
       await createExpense(
         ctx.userId,
         {
@@ -49,17 +58,12 @@ export const budgetDumpTools: ModuleDumpTools = {
   },
   addSavings: {
     prepare: async (ctx, action: Action<'addSavings'>) => {
-      await getRate(
-        action.args.date,
-        action.args.currency,
-        await getMainCurrency(ctx.userId),
-      );
+      await prepareRate(ctx.userId, action);
       return action;
     },
     execute: async (tx, ctx, action: Action<'addSavings'>) => {
       const a = action.args;
-      const mainCurrency = await getMainCurrency(ctx.userId, tx);
-      const rate = await getRate(a.date, a.currency, mainCurrency);
+      const rate = await prepareRate(ctx.userId, action);
       let goalId = a.goalId;
       if (goalId) {
         const owned = await tx.savingsGoal.findFirst({

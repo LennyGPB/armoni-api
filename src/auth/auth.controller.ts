@@ -1,7 +1,16 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpException,
+  HttpStatus,
+  Ip,
+  Post,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 
 import { CurrentUserId } from '../common/current-user.decorator.js';
+import { allowRequest } from '../common/rate-limit.js';
 import { Public } from '../common/public.decorator.js';
 import {
   idTokenSchema,
@@ -32,7 +41,9 @@ export class AuthController {
   @Public()
   @Throttle(STRICT)
   @Post('sign-up')
-  signUp(@Body({ schema: signUpSchema }) body: SignUpDto) {
+  signUp(@Body({ schema: signUpSchema }) body: SignUpDto, @Ip() ip: string) {
+    if (!allowRequest(`sign-up:${ip}`, 20, 60 * 60_000))
+      throw new HttpException('rate_limited', HttpStatus.TOO_MANY_REQUESTS);
     return this.auth.signUp(body);
   }
 

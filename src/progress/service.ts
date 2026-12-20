@@ -195,6 +195,7 @@ export const syncProgress = inFlight(
           day: true,
           amount: true,
           revokedAt: true,
+          label: true,
         },
       }),
     ]);
@@ -299,32 +300,36 @@ export const syncProgress = inFlight(
       ]);
     }
 
-    const [sum, counts, meditation, events] = await Promise.all([
-      prisma.xpEvent.aggregate({
-        where: { userId, revokedAt: null },
-        _sum: { amount: true },
-      }),
-      prisma.xpEvent.groupBy({
-        by: ['source'],
-        where: { userId, revokedAt: null },
-        _count: true,
-      }),
-      prisma.xpEvent.count({
-        where: {
-          userId,
-          source: 'HABIT',
-          revokedAt: null,
-          OR: MEDITATION_WORDS.map((word) => ({
-            label: { contains: word, mode: 'insensitive' as const },
-          })),
-        },
-      }),
-      prisma.xpEvent.findMany({
-        where: { userId, revokedAt: null },
-        select: { source: true, day: true },
-      }),
-    ]);
-    const xp = sum._sum.amount ?? 0;
+    // Rien de nouveau (le cas courant) : l'historique déjà lu suffit.
+    const changed = plan.revoke.length > 0 || plan.gains.length > 0;
+    const events = (
+      changed
+        ? await prisma.xpEvent.findMany({
+            where: { userId },
+            select: {
+              source: true,
+              day: true,
+              amount: true,
+              revokedAt: true,
+              label: true,
+            },
+          })
+        : existing
+    ).filter((event) => event.revokedAt === null);
+    const xp = events.reduce((total, event) => total + event.amount, 0);
+    const countBySource: Partial<Record<XpSourceKey, number>> = {};
+    let meditation = 0;
+    for (const event of events) {
+      const source = event.source as XpSourceKey;
+      countBySource[source] = (countBySource[source] ?? 0) + 1;
+      const label = event.label?.toLowerCase();
+      if (
+        source === 'HABIT' &&
+        label &&
+        MEDITATION_WORDS.some((word) => label.includes(word.toLowerCase()))
+      )
+        meditation += 1;
+    }
     const level = Math.max(progress.level, levelFromXp(xp));
     const seenLevel = full ? level : progress.seenLevel;
     if (xp !== progress.xp || level !== progress.level || full) {
@@ -346,9 +351,6 @@ export const syncProgress = inFlight(
     );
 
     // Badges : obtenus une fois pour toutes.
-    const countBySource = Object.fromEntries(
-      counts.map((c) => [c.source, c._count]),
-    ) as Partial<Record<XpSourceKey, number>>;
     const progressList = badgeProgress({
       counts: countBySource,
       meditation,
