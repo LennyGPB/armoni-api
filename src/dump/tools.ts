@@ -96,6 +96,7 @@ export const dumpToolInputSchemas = {
   addSavings: budgetToolInputSchemas.addSavings,
   addShoppingItem: foodToolInputSchemas.addShoppingItem,
   updateFoodProfile: foodToolInputSchemas.updateFoodProfile,
+  saveRecipe: foodToolInputSchemas.saveRecipe,
   logReading: readingToolInputSchemas.logReading,
   saveBookNote: readingToolInputSchemas.saveBookNote,
   addBookToList: readingToolInputSchemas.addBookToList,
@@ -155,6 +156,7 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   addSavings: BUDGET_TOOL_DESCRIPTIONS.addSavings,
   addShoppingItem: FOOD_TOOL_DESCRIPTIONS.addShoppingItem,
   updateFoodProfile: FOOD_TOOL_DESCRIPTIONS.updateFoodProfile,
+  saveRecipe: FOOD_TOOL_DESCRIPTIONS.saveRecipe,
   logReading: READING_TOOL_DESCRIPTIONS.logReading,
   saveBookNote: READING_TOOL_DESCRIPTIONS.saveBookNote,
   addBookToList: READING_TOOL_DESCRIPTIONS.addBookToList,
@@ -202,6 +204,10 @@ const ALL_TOOLS = {
   updateFoodProfile: tool({
     description: DESCRIPTIONS.updateFoodProfile,
     inputSchema: dumpToolInputSchemas.updateFoodProfile,
+  }),
+  saveRecipe: tool({
+    description: DESCRIPTIONS.saveRecipe,
+    inputSchema: dumpToolInputSchemas.saveRecipe,
   }),
   logReading: tool({
     description: DESCRIPTIONS.logReading,
