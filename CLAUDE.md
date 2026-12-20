@@ -6,7 +6,7 @@
 - Demande avant d'ajouter une dépendance. Jamais de travail direct sur main.
 
 ## Produit
-Voir FLUID.md (vision, dump IA, modules, gamification). Version web de référence : ../fluid-web.
+Voir FLUID.md (vision, dump IA, modules, gamification). L'ancienne version web (../fluid-web) n'est plus qu'un site vitrine : son code d'app est dans son historique git (`357b371`).
 
 ## Stack
 NestJS (strict, ESM : imports relatifs en `.js`), Prisma 7 + Neon (client généré dans src/generated/prisma, adapter-pg, PrismaModule global). Clés IA côté serveur uniquement. App mobile : ../armoni-app. Déploiement prévu sur Railway (à la fin).
@@ -24,7 +24,7 @@ Routes : POST /auth/sign-up, /auth/sign-in, /auth/google, /auth/apple (501 tant 
 
 ## Onboarding / IA
 GET /onboarding (état pour reprendre), POST /onboarding/step {step, data, nextStep} (data validé par le schéma de l'étape), /onboarding/goto, /onboarding/generate (portrait IA : 4/min + AI_PROFILE_DAILY_LIMIT par 24 h), /onboarding/finish {keptHabits} ; GET /books/search?q=.
-Domaine porté de fluid-web : src/modules/registry.ts, src/profile/*, src/ai/* (libellés EN du contexte : src/ai/labels-en.ts). Garder ces copies synchronisées avec fluid-web.
+Domaine porté de fluid-web : src/modules/registry.ts, src/profile/*, src/ai/* (libellés EN du contexte : src/ai/labels-en.ts). Ces copies sont maintenant la seule version.
 
 ## Dump
 POST /dump {text, timeZone?} → actions proposées (6/min + 30 par heure), POST /dump/:id/confirm {actions} (revalidées, exécutées en une transaction), POST /dump/:id/cancel ; PUT /me/modules/:key {enabled}.
@@ -50,9 +50,8 @@ Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), sr
 - Copié de fluid-web aussi : src/progress, src/brain, src/review (revue de la semaine), src/common/{rate-limit,in-flight,category-labels}.ts.
 
 ## Base de données
-**Même base Neon et même schéma que fluid-web.** Les migrations de prisma/migrations sont une copie de celles de fluid-web.
-- Jamais `prisma migrate reset` ni `db push` : ça toucherait les données de fluid-web.
-- Toute nouvelle migration doit être faite d'un seul côté et recopiée dans l'autre projet.
+**Base Neon de production**, utilisée par l'app. Ce projet est le seul à porter le schéma et les migrations.
+- Jamais `prisma migrate reset` ni `db push` : ça toucherait les vraies données.
 
 ## Commandes
 - npm run start:dev / npm run build / npm test / npm run test:e2e
