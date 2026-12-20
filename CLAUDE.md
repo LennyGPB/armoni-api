@@ -43,6 +43,7 @@ Logique copiée de fluid-web : src/daily/* (brief, faits, tâches, check-in), sr
 - Profil : GET /views/profile ; PATCH /me {locale?, theme?} (204). Après un changement de langue, l'app appelle POST /me/translate (src/me/translate.ts) : traduit par IA les textes déjà enregistrés (habitudes, portrait, quêtes, paliers, programme de sport, brief du jour). Tout nouveau texte IA stocké doit y être ajouté.
 - Notifications de l'app : GET /views/reminders (7 prochains jours + voyages à 60 jours ; jamais de montant, de titre de tâche ni de nom d'habitude). Suppression du compte : DELETE /me (cascade ; toute nouvelle table liée à User doit être en `onDelete: Cascade`).
 - Budget du mois (src/budget, propre à Armoni) : GET /views/budget/plan (abonnements payés/non, revenus, achats prévus, dépenses, solde prévu, disponible) ; POST /budget/subscriptions/:id/paid {paid} ; POST/PATCH/DELETE /budget/incomes(/:id) ; POST/PATCH/DELETE /budget/purchases(/:id) ; POST /budget/purchases/reset. Tables Income et PlannedPurchase (migration 20261216220000, recopiée dans fluid-web).
+- Modules propres à Armoni : src/modules/{mental,sleep,pets,couple} (dump, actions RPC, lectures GET /views/<module>). fluid-web les ignore : il filtre les clés et les XP qu'il ne connaît pas (`knownModules`, `isXpSource`). Toute nouvelle valeur d'enum doit passer par ces filtres côté web.
 - Copié de fluid-web aussi : src/progress, src/brain, src/review (revue de la semaine), src/common/{rate-limit,in-flight,category-labels}.ts.
 
 ## Base de données

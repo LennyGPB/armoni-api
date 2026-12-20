@@ -39,7 +39,7 @@ export const coupleToolInputSchemas = {
 
 export const COUPLE_TOOL_DESCRIPTIONS: Record<CoupleToolName, string> = {
   saveCoupleWish:
-    'Something the user\'s partner would like, or an outing for the two of them: "elle a parlé de ce resto", "il rêve d\'un vinyle de Daft Punk", "ciné avec Léa samedi". Use it instead of createNote or createTask.',
+    'Something the user\'s partner would like, or an outing for the two of them: "elle a parlé de ce resto", "il rêve d\'un vinyle de Daft Punk", "ciné avec Léa samedi". Use it instead of createNote or createTask. Keep the pronoun the user said (elle / il); never guess another one.',
   addImportantDate:
     'A date that matters for the couple: partner\'s birthday, anniversary of the couple ("notre anniversaire c\'est le 14 juin").',
 };

@@ -22,6 +22,13 @@ describe('mots importants du brief', () => {
     ).toEqual(['2 tasks', '“Gym”', '07:00', '12h30']);
   });
 
+  it('ne coupe pas un mot à apostrophe', () => {
+    expect(strong("3 habitudes sur 6 aujourd'hui")).toEqual([
+      '3 habitudes',
+      '6',
+    ]);
+  });
+
   it("reconstitue le texte à l'identique", () => {
     const text = "Rien de prévu aujourd'hui, profite.";
     expect(emphasizeFacts(text)).toEqual([{ text, strong: false }]);

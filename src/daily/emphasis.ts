@@ -3,7 +3,7 @@
  * et les chiffres avec leur unité (« 4 jours », « 40 % »). Tout le reste reste en texte normal.
  */
 const IMPORTANT =
-  /«[^»]+»|“[^”]+”|"[^"]+"|\b(?:[01]?\d|2[0-3])\s?[:h]\s?[0-5]\d\b|\d+(?:[.,]\d+)?(?:\s?%|\s(?:\p{L}+))?/gu;
+  /«[^»]+»|“[^”]+”|"[^"]+"|\b(?:[01]?\d|2[0-3])\s?[:h]\s?[0-5]\d\b|\d+(?:[.,]\d+)?(?:\s?%|\s\p{L}+(?![\p{L}'’]))?/gu;
 
 export type TextSegment = { text: string; strong: boolean };
 
