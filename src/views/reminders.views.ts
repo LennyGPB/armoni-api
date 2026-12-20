@@ -94,6 +94,8 @@ export class RemindersViews {
         const entry = sportDays.get(day);
         const workout =
           entry?.session &&
+          // Une séance déjà faite aujourd'hui suffit, même s'il en reste à rattraper.
+          !(day === today && sport?.doneToday) &&
           (entry.status === 'today' || entry.status === 'upcoming')
             ? entry.session
             : null;

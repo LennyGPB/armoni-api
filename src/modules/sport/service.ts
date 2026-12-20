@@ -9,7 +9,7 @@ import {
   type LocalDay,
 } from '../../daily/day.js';
 import { prisma } from '../../prisma/client.js';
-import { checkHabitOn } from '../routines/service.js';
+import { checkHabitOn, uncheckHabitOn } from '../routines/service.js';
 import { weekStart } from '../routines/streak.js';
 
 import { isSportHabit } from './match.js';
@@ -27,7 +27,7 @@ import {
   type PlanSession,
   type SportSettings,
 } from './types.js';
-import { buildWeek, type WeekView } from './week.js';
+import { buildWeek, sessionDoneOn, type WeekView } from './week.js';
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -108,6 +108,8 @@ export type SportOverview = {
   today: TodaySession | null;
   /** Séance du jour déjà faite (vue « bravo »). */
   todayDone: boolean;
+  /** Séance du programme faite aujourd'hui (aussi un rattrapage). */
+  doneToday: PlanSession | null;
   records: (PersonalRecord & { date: LocalDay })[];
   progress: {
     key: string;
@@ -205,7 +207,10 @@ export async function getSportOverview(
       light,
     };
   }
-  const todayDone = week.days.find((d) => d.day === today)?.status === 'done';
+  const doneToday = sessionDoneOn(plan?.sessions ?? [], done, today);
+  const todayDone =
+    doneToday !== null ||
+    week.days.find((d) => d.day === today)?.status === 'done';
 
   // Records des 30 derniers jours : chaque séance comparée à tout ce qui la précède.
   const chronological = [...workouts].reverse();
@@ -253,6 +258,7 @@ export async function getSportOverview(
     week,
     today: todaySession,
     todayDone,
+    doneToday,
     records: records.reverse().slice(0, 5),
     progress,
     history: workouts.slice(0, 30).map((w) => ({
@@ -383,17 +389,88 @@ export async function getWeek(userId: string, today: LocalDay) {
     user?.timeZone && isTimeZone(user.timeZone)
       ? user.timeZone
       : defaultTimeZone;
+  const done = workouts.map((w) => ({
+    date: dbDateToDay(w.date),
+    planSessionId: w.planSessionId,
+    kind: w.kind,
+  }));
   return {
     plan,
+    /** Séance du programme faite aujourd'hui (aussi un rattrapage). */
+    doneToday: sessionDoneOn(plan?.sessions ?? [], done, today),
     week: buildWeek(
       plan?.sessions ?? [],
-      workouts.map((w) => ({
-        date: dbDateToDay(w.date),
-        planSessionId: w.planSessionId,
-        kind: w.kind,
-      })),
+      done,
       today,
       plan ? localDay(plan.createdAt, timeZone) : null,
     ),
   };
+}
+
+/**
+ * « Séance faite » en une coche, comme prévu au programme (on ne suit pas la séance dans l'app).
+ * Cocher deux fois ne compte qu'une fois.
+ */
+export async function markSessionDone(
+  clock: UserClock,
+  sessionId: string,
+): Promise<boolean> {
+  const { userId, today } = clock;
+  const overview = await getSportOverview(clock);
+  // Celle du jour garde ses objectifs ajustés (progression, version allégée).
+  const planned = overview.today?.id === sessionId ? overview.today : null;
+  const session =
+    planned ?? overview.plan?.sessions.find((s) => s.id === sessionId);
+  if (!session) return false;
+  await prisma.$transaction(async (tx) => {
+    const already = await tx.workout.findFirst({
+      where: { userId, planSessionId: sessionId, date: dayToDbDate(today) },
+      select: { id: true },
+    });
+    if (already) return;
+    await saveWorkout(
+      userId,
+      {
+        date: today,
+        title: session.title,
+        planSessionId: session.id,
+        durationMin: session.durationMin,
+        distanceKm: null,
+        light: planned?.light ?? false,
+        notes: null,
+        source: 'APP',
+        sets: session.exercises.flatMap((exercise) =>
+          Array.from({ length: exercise.sets }, () => ({
+            exerciseKey: exercise.key,
+            exerciseName: exercise.name,
+            reps: exercise.reps,
+            weightKg: exercise.weightKg,
+            durationSec: exercise.durationSec,
+          })),
+        ),
+      },
+      tx,
+    );
+  });
+  return true;
+}
+
+/** Cochée par erreur : la séance d'aujourd'hui est retirée, et l'habitude « Sport » avec elle. */
+export async function unmarkSessionDone(
+  { userId, today }: UserClock,
+  sessionId: string,
+): Promise<void> {
+  const date = dayToDbDate(today);
+  const { count } = await prisma.workout.deleteMany({
+    where: { userId, planSessionId: sessionId, date },
+  });
+  if (count === 0) return;
+  // Un autre sport fait aujourd'hui : l'habitude reste cochée.
+  if (await prisma.workout.count({ where: { userId, date } })) return;
+  const habits = await prisma.habit.findMany({
+    where: { userId, status: 'ACTIVE' },
+    select: { id: true, name: true },
+  });
+  const habit = habits.find((h) => isSportHabit(h.name));
+  if (habit) await uncheckHabitOn(userId, habit.id, today);
 }

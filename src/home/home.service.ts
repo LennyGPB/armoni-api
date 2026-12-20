@@ -118,17 +118,17 @@ export class HomeService {
         moment: habit.moment,
         done: habit.doneToday,
       }));
-    const todayEntry = sport?.week.days.find((day) => day.day === clock.today);
-    const workout =
-      todayEntry?.session &&
-      (todayEntry.status === 'today' || todayEntry.status === 'done')
-        ? {
-            title: todayEntry.session.title,
-            moment: todayEntry.session.moment,
-            durationMin: todayEntry.session.durationMin,
-            done: todayEntry.status === 'done',
-          }
-        : null;
+    // Faite : elle reste affichée, cochée (même un rattrapage, qui n'est pas prévu ce jour).
+    const session = sport?.doneToday ?? sport?.week.today?.session;
+    const workout = session
+      ? {
+          id: session.id,
+          title: session.title,
+          moment: session.moment,
+          durationMin: session.durationMin,
+          done: sport?.doneToday != null,
+        }
+      : null;
     return {
       today: clock.today,
       firstName: clock.firstName,

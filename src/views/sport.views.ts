@@ -23,6 +23,7 @@ export class SportViews {
       hasPlan: overview.plan !== null,
       session: overview.today,
       todayDone: overview.todayDone,
+      doneToday: overview.doneToday,
       week: overview.week,
       records: overview.records,
       progress: overview.progress,

@@ -5,7 +5,7 @@ import { isSportHabit, matchesPlannedSession } from './match.js';
 import { lighten, nextTargets } from './progression.js';
 import { newRecords } from './records.js';
 import type { Exercise, PlanSession } from './types.js';
-import { buildWeek } from './week.js';
+import { buildWeek, sessionDoneOn } from './week.js';
 
 const exercise = (extra: Partial<Exercise> = {}): Exercise => ({
   key: 'pompes',
@@ -52,6 +52,15 @@ describe('semaine', () => {
     expect(week.today?.session.id).toBe('b');
     expect(week).toMatchObject({ done: 1, planned: 3 });
     expect(week.days[0].status).toBe('done');
+  });
+
+  it('retrouve la séance faite ce jour-là, même un rattrapage', () => {
+    const done = [
+      { date: '2026-12-01', planSessionId: 'a', kind: 'PLANNED' as const },
+      { date: '2026-12-01', planSessionId: null, kind: 'FREE' as const },
+    ];
+    expect(sessionDoneOn(PLAN, done, '2026-12-01')?.id).toBe('a');
+    expect(sessionDoneOn(PLAN, done, '2026-12-02')).toBeNull();
   });
 
   it('décale une séance ratée au prochain jour libre, sans culpabiliser', () => {

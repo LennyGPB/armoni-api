@@ -100,14 +100,15 @@ const CARDS: Record<
     };
   },
   async SPORT(userId, clock) {
-    const { plan, week } = await getWeek(userId, clock.today);
-    const today = week.today?.session;
+    const { plan, week, doneToday } = await getWeek(userId, clock.today);
+    const today = doneToday ? null : week.today?.session;
     return {
       hasPlan: plan !== null,
       today: today
         ? { title: today.title, durationMin: today.durationMin }
         : null,
       todayDone:
+        doneToday !== null ||
         week.days.find((d) => d.day === clock.today)?.status === 'done',
       done: week.done,
       planned: week.planned,

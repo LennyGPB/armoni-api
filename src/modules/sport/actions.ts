@@ -11,7 +11,9 @@ import { customSessionSchema, withCustomSession } from './custom.js';
 import {
   getActivePlan,
   getSportSettings,
+  markSessionDone,
   saveWorkout,
+  unmarkSessionDone,
   type WorkoutRecap,
 } from './service.js';
 import { exerciseKey } from './types.js';
@@ -185,6 +187,25 @@ export async function saveWorkoutAction(
   );
   refresh();
   return { ok: true, ...recap };
+}
+
+/** Coche (ou décoche) une séance du programme comme faite aujourd'hui. */
+export async function setSessionDoneAction(
+  sessionId: unknown,
+  done: unknown,
+): Promise<{ ok: boolean }> {
+  const id = await userId();
+  const parsed = z
+    .object({ sessionId: z.string().min(1).max(40), done: z.boolean() })
+    .safeParse({ sessionId, done });
+  if (!id || !parsed.success) return { ok: false };
+  const clock = await getUserClock(id);
+  let ok = true;
+  if (parsed.data.done)
+    ok = await markSessionDone(clock, parsed.data.sessionId);
+  else await unmarkSessionDone(clock, parsed.data.sessionId);
+  refresh();
+  return { ok };
 }
 
 /** Supprime une séance de l'historique (notée par erreur). */

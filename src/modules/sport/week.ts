@@ -41,6 +41,18 @@ export type WeekView = {
   planned: number;
 };
 
+/** Séance du programme faite ce jour-là, même un rattrapage ou choisie librement. */
+export function sessionDoneOn(
+  sessions: PlanSession[],
+  workouts: DoneWorkout[],
+  day: LocalDay,
+): PlanSession | null {
+  const ids = new Set(
+    workouts.filter((w) => w.date === day).map((w) => w.planSessionId),
+  );
+  return sessions.find((s) => ids.has(s.id)) ?? null;
+}
+
 /**
  * La semaine en cours (lundi → dimanche), sans culpabiliser : une séance ratée est décalée au
  * prochain jour libre de la semaine (aujourd'hui compris) ; s'il n'y en a plus, elle est marquée
