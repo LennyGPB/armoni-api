@@ -7,6 +7,7 @@ import { prisma } from '../prisma/client.js';
 import { syncProgress } from '../progress/service.js';
 import { lifeDocs } from './life-docs.server.js';
 import { getMainCurrency } from '../modules/budget/service.js';
+import { mealPlanScope } from '../modules/food/household.js';
 import { mealsSchema } from '../modules/food/types.js';
 import { isModuleKey } from '../modules/keys.js';
 import { readPauses } from '../modules/routines/service.js';
@@ -34,6 +35,7 @@ export async function loadBrainDataset(
   const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000);
   const sinceDay = shiftDay(today, -HISTORY_DAYS);
   const day = (date: Date) => localDay(date, timeZone);
+  const plansScope = await mealPlanScope(userId);
 
   const [
     modules,
@@ -140,7 +142,7 @@ export async function loadBrainDataset(
       },
     }),
     prisma.mealPlan.findMany({
-      where: { userId, createdAt: { gte: since } },
+      where: { AND: [plansScope, { createdAt: { gte: since } }] },
       orderBy: { createdAt: 'desc' },
       take: 30,
       select: { id: true, weekStart: true, meals: true, active: true },

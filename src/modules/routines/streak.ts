@@ -19,7 +19,12 @@ export type Schedule = {
   weekdays: number[];
 };
 
-export type Pause = { from: LocalDay; to: LocalDay | null };
+export type Pause = {
+  from: LocalDay;
+  to: LocalDay | null;
+  /** Pause d'un voyage : elle suit ses dates. */
+  trip?: string;
+};
 
 export type HabitHistory = Schedule & {
   /** Premier jour suivi (création). */

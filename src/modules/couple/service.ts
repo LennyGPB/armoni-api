@@ -1,5 +1,7 @@
 import { dbDateToDay, daysBetween, type LocalDay } from '../../daily/day.js';
 import { prisma } from '../../prisma/client.js';
+import { getDuo } from '../food/household.js';
+import { getInvite } from '../food/share.js';
 import { moduleSettings } from '../owner.js';
 
 import { countdown } from './dates.js';
@@ -44,10 +46,12 @@ export async function getWishes(userId: string, today: LocalDay) {
 }
 
 export async function getCouple(userId: string, today: LocalDay) {
-  const [settings, dates, wishes] = await Promise.all([
+  const [settings, dates, wishes, duo, invite] = await Promise.all([
     moduleSettings(userId, 'COUPLE'),
     getDates(userId, today),
     getWishes(userId, today),
+    getDuo(userId),
+    getInvite(userId),
   ]);
   const open = wishes.filter((w) => !w.done);
   return {
@@ -55,7 +59,10 @@ export async function getCouple(userId: string, today: LocalDay) {
     partner:
       typeof settings.partner === 'string' && settings.partner.trim()
         ? settings.partner.trim()
-        : null,
+        : (duo?.partnerName ?? null),
+    /** Courses et repas à deux : partage en cours, sinon l'invitation envoyée. */
+    shared: duo !== null,
+    invite,
     dates,
     planned: open
       .filter((w) => w.kind === 'outing' && w.plannedOn)

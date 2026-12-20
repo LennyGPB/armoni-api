@@ -19,6 +19,7 @@ import {
   type CheckinInput,
 } from './checkin.service.js';
 import { HomeService } from './home.service.js';
+import { LinkService } from './link.service.js';
 
 const idSchema = z.string().min(1).max(64);
 const todayQuery = z.strictObject({ tz: z.string().max(64).optional() });
@@ -26,6 +27,10 @@ const statusSchema = z.strictObject({
   status: z.enum(['TODO', 'DONE', 'SKIPPED']),
 });
 const habitSchema = z.strictObject({ done: z.boolean() });
+const answerSchema = z.strictObject({
+  id: z.string().min(1).max(160),
+  accepted: z.boolean(),
+});
 const linkSchema = z.strictObject({ dumpId: idSchema });
 
 const invalid = () => new BadRequestException('invalid');
@@ -35,6 +40,7 @@ export class HomeController {
   constructor(
     private readonly home: HomeService,
     private readonly checkins: CheckinService,
+    private readonly links: LinkService,
   ) {}
 
   /** Programme du jour (sans IA). `tz` : fuseau de l'appareil, retenu la première fois. */
@@ -61,6 +67,17 @@ export class HomeController {
     @Param('id', { schema: idSchema }) id: string,
   ) {
     await this.home.markBriefRead(userId, id);
+  }
+
+  /** Proposition du jour : acceptée (appliquée aussitôt) ou écartée. */
+  @Post('home/link')
+  @HttpCode(204)
+  async link(
+    @CurrentUserId() userId: string,
+    @Body({ schema: answerSchema }) body: z.infer<typeof answerSchema>,
+  ) {
+    if (!(await this.links.answer(userId, body.id, body.accepted)))
+      throw invalid();
   }
 
   @Post('tasks/:id/status')

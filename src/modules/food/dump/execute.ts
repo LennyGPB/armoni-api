@@ -1,6 +1,7 @@
 import type { ProposedAction } from '../../../dump/schemas.js';
 
 import type { ModuleDumpTools } from '../../types.js';
+import { foodOwner } from '../household.js';
 import { getFoodSettings } from '../service.js';
 
 type Action<T extends ProposedAction['tool']> = Extract<
@@ -19,7 +20,7 @@ export const foodDumpTools: ModuleDumpTools = {
           : null;
       await tx.shoppingListItem.create({
         data: {
-          userId: ctx.userId,
+          userId: await foodOwner(ctx.userId, tx),
           name: name.slice(0, 120),
           quantity: number,
           unit: number === null && quantity ? quantity.slice(0, 20) : null,

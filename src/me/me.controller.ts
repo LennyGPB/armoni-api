@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import { AiError } from '../ai/ai.js';
 import { CurrentUserId } from '../common/current-user.decorator.js';
+import { leaveHousehold } from '../modules/food/share.js';
 import { MODULE_KEYS, type ModuleKey } from '../modules/registry.js';
 import { AI_STATUS } from '../onboarding/onboarding.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -75,20 +76,25 @@ export class MeController {
   @HttpCode(204)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async remove(@CurrentUserId() userId: string) {
-    await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({
-        where: { id: userId },
-        select: { email: true },
-      });
-      if (!user) return;
-      if (user.email)
-        await tx.verificationToken.deleteMany({
-          where: { identifier: user.email },
+    await this.prisma.$transaction(
+      async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: { email: true },
         });
-      // Sans lien vers User dans le schéma : pas de cascade.
-      await tx.budgetSummary.deleteMany({ where: { userId } });
-      await tx.user.delete({ where: { id: userId } });
-    });
+        if (!user) return;
+        if (user.email)
+          await tx.verificationToken.deleteMany({
+            where: { identifier: user.email },
+          });
+        // À deux : l'autre garde les repas et la liste de courses.
+        await leaveHousehold(tx, userId);
+        // Sans lien vers User dans le schéma : pas de cascade.
+        await tx.budgetSummary.deleteMany({ where: { userId } });
+        await tx.user.delete({ where: { id: userId } });
+      },
+      { timeout: 15_000 },
+    );
   }
 
   /** Après un changement de langue : traduit les textes déjà écrits (habitudes, portrait, quêtes…). */

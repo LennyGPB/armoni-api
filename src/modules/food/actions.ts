@@ -7,9 +7,11 @@ import { prisma } from '../../prisma/client.js';
 import { allowRequest } from '../../common/rate-limit.js';
 
 import { generateMealPlan, suggestRecipe, tonightIdeas } from './ai/plan.js';
+import { foodOwner } from './household.js';
 import { moveMeal } from './plan.js';
 import {
   getActiveMealPlan,
+  getCookingSettings,
   getFoodSettings,
   updateMeals,
 } from './service.js';
@@ -79,7 +81,7 @@ export async function swapMeal(
   const [clock, plan, settings] = await Promise.all([
     getUserClock(uid),
     getActiveMealPlan(uid),
-    getFoodSettings(uid),
+    getCookingSettings(uid),
   ]);
   const meal = plan?.meals.find((m) => m.id === parsedId.data);
   if (!plan || !meal) return { ok: false, error: 'invalid' };
@@ -216,20 +218,25 @@ export async function tonightIdeasAction(): Promise<Recipe[]> {
 export async function toggleShoppingItem(
   itemId: unknown,
   field: unknown,
+  /** État voulu : à deux sur la même liste, une simple bascule annulerait celle de l'autre. */
+  value?: unknown,
 ): Promise<FoodActionResult> {
   const uid = await userId();
   const parsedId = id.safeParse(itemId);
   const parsedField = z.enum(['checked', 'have']).safeParse(field);
-  if (!uid || !parsedId.success || !parsedField.success)
+  const parsedValue = z.boolean().nullish().safeParse(value);
+  if (!uid || !parsedId.success || !parsedField.success || !parsedValue.success)
     return { ok: false, error: 'invalid' };
   const item = await prisma.shoppingListItem.findFirst({
-    where: { id: parsedId.data, userId: uid },
+    where: { id: parsedId.data, userId: await foodOwner(uid) },
     select: { checked: true, have: true },
   });
   if (!item) return { ok: false, error: 'invalid' };
   await prisma.shoppingListItem.update({
     where: { id: parsedId.data },
-    data: { [parsedField.data]: !item[parsedField.data] },
+    data: {
+      [parsedField.data]: parsedValue.data ?? !item[parsedField.data],
+    },
   });
   refresh();
   return { ok: true };
@@ -248,7 +255,7 @@ export async function addShoppingItemAction(
   if (!uid || !parsed.success) return { ok: false, error: 'invalid' };
   await prisma.shoppingListItem.create({
     data: {
-      userId: uid,
+      userId: await foodOwner(uid),
       name: parsed.data.name,
       aisle: parsed.data.aisle,
       source: 'MANUAL',
@@ -263,7 +270,7 @@ export async function clearBought(): Promise<FoodActionResult> {
   const uid = await userId();
   if (!uid) return { ok: false, error: 'unauthorized' };
   await prisma.shoppingListItem.deleteMany({
-    where: { userId: uid, checked: true },
+    where: { userId: await foodOwner(uid), checked: true },
   });
   refresh();
   return { ok: true };
@@ -296,6 +303,22 @@ export async function updateFoodSettings(
     create: { userId: uid, key: 'FOOD', enabled: true, settings },
     update: { settings },
   });
+  const owner = await foodOwner(uid);
+  if (owner !== uid) {
+    // À deux, ce qui règle le planning se range chez l'hôte.
+    const { people, slots, groceryBudget } = parsed.data;
+    await prisma.userModule.updateMany({
+      where: { userId: owner, key: 'FOOD' },
+      data: {
+        settings: {
+          ...(await getFoodSettings(owner)),
+          people,
+          slots,
+          groceryBudget,
+        },
+      },
+    });
+  }
   refresh();
   return { ok: true };
 }

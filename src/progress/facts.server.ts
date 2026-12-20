@@ -7,6 +7,7 @@ import {
   type LocalDay,
 } from '../daily/day.js';
 import { prisma } from '../prisma/client.js';
+import { mealPlanScope } from '../modules/food/household.js';
 import { mealsSchema } from '../modules/food/types.js';
 import { weekStart } from '../modules/routines/streak.js';
 
@@ -89,6 +90,7 @@ export async function collectXpFacts(input: {
         : [],
     ]);
 
+  const plansScope = await mealPlanScope(userId);
   const [
     briefs,
     checkins,
@@ -122,7 +124,7 @@ export async function collectXpFacts(input: {
     }),
     prisma.mealPlan.findMany({
       where: {
-        userId,
+        ...plansScope,
         weekStart: fromDate
           ? { gte: dayToDbDate(shiftDay(from!, -6)) }
           : undefined,

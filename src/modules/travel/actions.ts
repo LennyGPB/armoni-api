@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { auth } from '../../rpc/next.js';
 import { getUserClock } from '../../daily/clock.js';
 import { dayToDbDate, isLocalDay } from '../../daily/day.js';
+import { syncTripPauses } from '../routines/service.js';
 import { prisma } from '../../prisma/client.js';
 import { allowRequest } from '../../common/rate-limit.js';
 
@@ -147,6 +148,7 @@ export async function saveTripAction(
       ...(t.title === before.title ? {} : { destination: t.title }),
     },
   });
+  await followTrip(uid, before.id, t.startDate, t.endDate);
   refresh(before.id);
   return { ok: true, id: before.id };
 }
@@ -171,7 +173,7 @@ export async function updateTrip(
   const { startDate, endDate, budget, liked } = parsed.data;
   if (startDate && endDate && endDate < startDate)
     return { ok: false, error: 'invalid' };
-  await prisma.trip.updateMany({
+  const { count } = await prisma.trip.updateMany({
     where: { id: parsedId.data, userId: uid },
     data: {
       startDate: startDate ? dayToDbDate(startDate) : null,
@@ -185,15 +187,35 @@ export async function updateTrip(
       ...(liked !== undefined ? { liked: liked || null } : {}),
     },
   });
+  if (count === 1) await followTrip(uid, parsedId.data, startDate, endDate);
   refresh(parsedId.data);
   return { ok: true };
+}
+
+/** Habitudes en pause pour ce voyage : la pause suit ses dates (ou s'arrête). */
+async function followTrip(
+  uid: string,
+  tripId: string,
+  from: string | null,
+  to: string | null,
+) {
+  const { today } = await getUserClock(uid);
+  await syncTripPauses(
+    uid,
+    tripId,
+    from ? { from, to: to ?? from } : null,
+    today,
+  );
 }
 
 export async function deleteTrip(tripId: unknown): Promise<TravelResult> {
   const uid = await userId();
   const parsed = id.safeParse(tripId);
   if (!uid || !parsed.success) return { ok: false, error: 'invalid' };
-  await prisma.trip.deleteMany({ where: { id: parsed.data, userId: uid } });
+  const { count } = await prisma.trip.deleteMany({
+    where: { id: parsed.data, userId: uid },
+  });
+  if (count === 1) await followTrip(uid, parsed.data, null, null);
   refresh();
   return { ok: true };
 }

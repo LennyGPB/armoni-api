@@ -13,7 +13,12 @@ import { checkHabitOn, uncheckHabitOn } from '../routines/service.js';
 import { weekStart } from '../routines/streak.js';
 
 import { isSportHabit } from './match.js';
-import { lighten, nextTargets, type LastPerformance } from './progression.js';
+import {
+  lighten,
+  nextTargets,
+  shorten,
+  type LastPerformance,
+} from './progression.js';
 import {
   bestsByExercise,
   newRecords,
@@ -98,8 +103,33 @@ async function lastPerformances(
   return result;
 }
 
+/** « Séance plus courte » acceptée aujourd'hui (proposition de l'accueil après une mauvaise nuit). */
+async function acceptedShorter(
+  userId: string,
+  today: LocalDay,
+): Promise<boolean> {
+  const answer = await prisma.linkAnswer.findUnique({
+    where: { userId_kind_key: { userId, kind: 'SLEEP', key: today } },
+    select: { accepted: true },
+  });
+  return answer?.accepted ?? false;
+}
+
+const shorterToday = (week: WeekView): WeekView =>
+  week.today
+    ? {
+        ...week,
+        today: { ...week.today, session: shorten(week.today.session) },
+      }
+    : week;
+
 /** Séance du jour prête à faire : objectifs progressifs, allégée si l'énergie était basse hier. */
-export type TodaySession = PlanSession & { moved: boolean; light: boolean };
+export type TodaySession = PlanSession & {
+  moved: boolean;
+  light: boolean;
+  /** Pourquoi elle est allégée : énergie basse hier, ou mauvaise nuit (proposition acceptée). */
+  lightFor: 'energy' | 'sleep' | null;
+};
 
 export type SportOverview = {
   settings: SportSettings;
@@ -134,7 +164,7 @@ export async function getSportOverview(
 ): Promise<SportOverview> {
   const { userId, today } = clock;
   const since = shiftDay(today, -120);
-  const [settings, plan, workouts, yesterday] = await Promise.all([
+  const [settings, plan, workouts, yesterday, shorter] = await Promise.all([
     getSportSettings(userId),
     getActivePlan(userId),
     prisma.workout.findMany({
@@ -165,6 +195,7 @@ export async function getSportOverview(
       },
       select: { energy: true },
     }),
+    acceptedShorter(userId, today),
   ]);
 
   const done = workouts.map((w) => ({
@@ -172,13 +203,14 @@ export async function getSportOverview(
     planSessionId: w.planSessionId,
     kind: w.kind,
   }));
-  const week = buildWeek(
+  const planned = buildWeek(
     plan?.sessions ?? [],
     done,
     today,
     plan ? localDay(plan.createdAt, clock.timeZone) : null,
   );
-  const light =
+  const week = shorter ? shorterToday(planned) : planned;
+  const tired =
     yesterday?.energy !== null &&
     yesterday?.energy !== undefined &&
     yesterday.energy <= 2;
@@ -188,10 +220,15 @@ export async function getSportOverview(
     // Séance de l'utilisateur : ses chiffres, sans progression ni allègement automatiques.
     todaySession = {
       ...week.today.session,
+      exercises: shorter
+        ? week.today.session.exercises.map(lighten)
+        : week.today.session.exercises,
       moved: week.today.moved,
-      light: false,
+      light: shorter,
+      lightFor: shorter ? 'sleep' : null,
     };
   } else if (week.today) {
+    const light = tired || shorter;
     const keys = week.today.session.exercises.map((e) => e.key);
     const last = await lastPerformances(userId, keys);
     const exercises: Exercise[] = week.today.session.exercises.map(
@@ -205,6 +242,7 @@ export async function getSportOverview(
       exercises,
       moved: week.today.moved,
       light,
+      lightFor: shorter ? 'sleep' : tired ? 'energy' : null,
     };
   }
   const doneToday = sessionDoneOn(plan?.sessions ?? [], done, today);
@@ -374,7 +412,7 @@ export async function saveWorkout(
 
 /** Semaine en cours d'un utilisateur (pour le brief, l'accueil et le check-in). */
 export async function getWeek(userId: string, today: LocalDay) {
-  const [plan, workouts, user] = await Promise.all([
+  const [plan, workouts, user, shorter] = await Promise.all([
     getActivePlan(userId),
     prisma.workout.findMany({
       where: { userId, date: { gte: dayToDbDate(weekStart(today)) } },
@@ -384,6 +422,7 @@ export async function getWeek(userId: string, today: LocalDay) {
       where: { id: userId },
       select: { timeZone: true },
     }),
+    acceptedShorter(userId, today),
   ]);
   const timeZone =
     user?.timeZone && isTimeZone(user.timeZone)
@@ -394,16 +433,17 @@ export async function getWeek(userId: string, today: LocalDay) {
     planSessionId: w.planSessionId,
     kind: w.kind,
   }));
+  const week = buildWeek(
+    plan?.sessions ?? [],
+    done,
+    today,
+    plan ? localDay(plan.createdAt, timeZone) : null,
+  );
   return {
     plan,
     /** Séance du programme faite aujourd'hui (aussi un rattrapage). */
     doneToday: sessionDoneOn(plan?.sessions ?? [], done, today),
-    week: buildWeek(
-      plan?.sessions ?? [],
-      done,
-      today,
-      plan ? localDay(plan.createdAt, timeZone) : null,
-    ),
+    week: shorter ? shorterToday(week) : week,
   };
 }
 

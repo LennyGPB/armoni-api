@@ -13,10 +13,11 @@ import { getActivePlan } from '../../sport/service.js';
 import { getMainCurrency } from '../../budget/service.js';
 
 import { avoidedIn } from '../avoid.js';
+import { foodOwner } from '../household.js';
 import { slotsFor } from '../plan.js';
 import {
   getActiveMealPlan,
-  getFoodSettings,
+  getCookingSettings,
   planWeekStart,
   syncPlanShopping,
 } from '../service.js';
@@ -145,7 +146,7 @@ export async function generateMealPlan(
   clock: UserClock,
   instruction: string | null,
 ): Promise<FoodAiResult> {
-  const settings = await getFoodSettings(clock.userId);
+  const settings = await getCookingSettings(clock.userId);
   const [{ context, text }, previous, favorites] = await Promise.all([
     constraints(clock, settings),
     getActiveMealPlan(clock.userId),
@@ -232,13 +233,14 @@ ${instruction ? `\nThe user asks: "${instruction}"` : ''}`,
     if (kept.length === 0) return { ok: false, error: 'invalid' };
 
     const plan = await prisma.$transaction(async (tx) => {
+      const owner = await foodOwner(clock.userId, tx);
       await tx.mealPlan.updateMany({
-        where: { userId: clock.userId, active: true },
+        where: { userId: owner, active: true },
         data: { active: false },
       });
       return tx.mealPlan.create({
         data: {
-          userId: clock.userId,
+          userId: owner,
           weekStart: planWeekStart(clock.today),
           meals: kept,
           instruction: instruction?.slice(0, 300) ?? null,
@@ -313,9 +315,12 @@ export async function suggestRecipe(
 
 /** « Qu'est-ce que je mange ce soir ? » sans repas prévu : 3 idées avec ce qui a déjà été acheté. */
 export async function tonightIdeas(clock: UserClock): Promise<Recipe[]> {
-  const settings = await getFoodSettings(clock.userId);
+  const settings = await getCookingSettings(clock.userId);
   const bought = await prisma.shoppingListItem.findMany({
-    where: { userId: clock.userId, OR: [{ checked: true }, { have: true }] },
+    where: {
+      userId: await foodOwner(clock.userId),
+      OR: [{ checked: true }, { have: true }],
+    },
     select: { name: true },
     take: 40,
   });

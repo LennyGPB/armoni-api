@@ -14,6 +14,7 @@ import {
   type LocalDay,
 } from '../daily/day.js';
 import { singleFlight } from '../daily/once.js';
+import { foodOwner } from '../modules/food/household.js';
 import { prisma } from '../prisma/client.js';
 import {
   availableMetrics,
@@ -137,6 +138,7 @@ async function buildFacts(userId: string, clock: UserClock, week: LocalDay) {
   const sync = await syncProgress(userId);
   const weekEnd = shiftDay(week, 6);
   const nextStart = shiftDay(week, 7);
+  const mealsOwner = await foodOwner(userId);
   const [ds, checkins, quests, xp, badges, mealPlan, envelope] =
     await Promise.all([
       loadBrainDataset(clock),
@@ -169,7 +171,11 @@ async function buildFacts(userId: string, clock: UserClock, week: LocalDay) {
         select: { key: true },
       }),
       prisma.mealPlan.findFirst({
-        where: { userId, active: true, weekStart: dayToDbDate(nextStart) },
+        where: {
+          userId: mealsOwner,
+          active: true,
+          weekStart: dayToDbDate(nextStart),
+        },
         select: { id: true },
       }),
       prisma.budgetEnvelope.findFirst({

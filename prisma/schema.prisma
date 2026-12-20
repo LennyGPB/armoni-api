@@ -82,6 +82,9 @@ model User {
   pets                Pet[]
   importantDates      ImportantDate[]
   coupleWishes        CoupleWish[]
+  ownedHousehold      Household?           @relation("HouseholdOwner")
+  joinedHousehold     Household?           @relation("HouseholdMember")
+  linkAnswers         LinkAnswer[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1360,4 +1363,41 @@ model CoupleWish {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, doneAt])
+}
+
+// ─── À deux, et liens entre modules ─────────────────────────
+
+/// Courses et repas partagés entre deux comptes : les données vivent chez `owner` (qui a invité).
+model Household {
+  id            String    @id @default(cuid())
+  ownerId       String    @unique
+  /// Null : invitation en attente.
+  memberId      String?   @unique
+  /// Code d'invitation, à usage unique (effacé dès qu'il a servi).
+  code          String?   @unique
+  codeExpiresAt DateTime?
+  joinedAt      DateTime?
+  createdAt     DateTime  @default(now())
+
+  owner  User  @relation("HouseholdOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  member User? @relation("HouseholdMember", fields: [memberId], references: [id], onDelete: Cascade)
+}
+
+/// Réponse à une proposition du jour (voyage → pause des habitudes…) : une par jour au plus,
+/// et la même n'est jamais reposée.
+model LinkAnswer {
+  id        String   @id @default(cuid())
+  userId    String
+  /// Jour local de la réponse.
+  date      DateTime @db.Date
+  /// SLEEP, OUTING, TRIP, GIFT.
+  kind      String
+  key       String
+  accepted  Boolean
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@index([userId, date])
 }

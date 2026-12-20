@@ -23,6 +23,7 @@ import {
 } from '../modules/routines/service.js';
 import { getWeek } from '../modules/sport/service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { LinkService } from './link.service.js';
 import { pendingReviewWeek } from '../review/service.js';
 
 /**
@@ -86,7 +87,10 @@ export type BriefPayload = {
 
 @Injectable()
 export class HomeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly links: LinkService,
+  ) {}
 
   async today(userId: string) {
     const clock = await getUserClock(userId);
@@ -102,13 +106,14 @@ export class HomeService {
       pendingReviewWeek(userId),
     ]);
     const enabled = modules.map((module) => module.key);
-    const [habitViews, sport] = await Promise.all([
+    const [habitViews, sport, link] = await Promise.all([
       enabled.includes('ROUTINES')
         ? getHabitViews(userId, clock.today, clock.timeZone, {
             calendarDays: 1,
           })
         : null,
       enabled.includes('SPORT') ? getWeek(userId, clock.today) : null,
+      this.links.today(clock),
     ]);
     const habits = (habitViews ?? [])
       .filter((habit) => habit.dueToday)
@@ -144,6 +149,8 @@ export class HomeService {
       overdue,
       habits,
       workout,
+      /** Proposition du jour entre deux modules (une au plus), sinon null. */
+      link,
     };
   }
 

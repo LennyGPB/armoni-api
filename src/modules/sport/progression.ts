@@ -1,4 +1,4 @@
-import type { Exercise } from './types.js';
+import type { Exercise, PlanSession } from './types.js';
 
 /** Ce qui a été fait la dernière fois sur un exercice. */
 export type LastPerformance = {
@@ -66,3 +66,9 @@ export function lighten(exercise: Exercise): Exercise {
         : Math.max(5, Math.round((exercise.durationSec * 0.75) / 5) * 5),
   };
 }
+
+/** Séance plus courte pour aujourd'hui (acceptée après une mauvaise nuit) : un tiers de moins. */
+export const shorten = <T extends PlanSession>(session: T): T => ({
+  ...session,
+  durationMin: Math.max(10, Math.round((session.durationMin * 0.67) / 5) * 5),
+});

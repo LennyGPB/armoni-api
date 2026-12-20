@@ -8,9 +8,16 @@ import {
   getFoodOverview,
   getShopping,
 } from '../modules/food/service.js';
+import { getDuo } from '../modules/food/household.js';
 import { prisma } from '../prisma/client.js';
 
 const idSchema = z.string().min(1).max(64);
+
+/** À deux : le prénom de l'autre (null s'il n'est pas connu). Null : pas de partage. */
+async function sharedWith(userId: string) {
+  const duo = await getDuo(userId);
+  return duo ? { name: duo.partnerName } : null;
+}
 
 /** Lectures du module Food (miroir des pages /food de fluid-web). */
 @Controller('views/food')
@@ -20,13 +27,21 @@ export class FoodViews {
   async page(@CurrentUserId() userId: string) {
     const overview = await getFoodOverview(await getUserClock(userId));
     const { favorites, ...rest } = overview;
-    return { ...rest, favorites: favorites.length };
+    return {
+      ...rest,
+      favorites: favorites.length,
+      shared: await sharedWith(userId),
+    };
   }
 
   /** Liste de courses. */
   @Get('shopping')
   async shopping(@CurrentUserId() userId: string) {
-    return { items: await getShopping(userId) };
+    const [items, shared] = await Promise.all([
+      getShopping(userId),
+      sharedWith(userId),
+    ]);
+    return { items, shared };
   }
 
   /** Recettes favorites (+ le repas de ce soir, que l'on peut remplacer). */

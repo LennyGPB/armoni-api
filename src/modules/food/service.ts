@@ -5,6 +5,7 @@ import { lockFor } from '../../common/lock.js';
 import { prisma } from '../../prisma/client.js';
 import { isoWeekday, weekStart } from '../routines/streak.js';
 
+import { foodOwner, getDuo } from './household.js';
 import { tonightMeal } from './plan.js';
 import { missingIngredients, shoppingFromMeals } from './shopping.js';
 import { foodKey } from './text.js';
@@ -16,18 +17,41 @@ import {
   type Meal,
   type Recipe,
 } from './types.js';
+import { mergeTastes } from './tastes.js';
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export async function getFoodSettings(
-  userId: string,
-  db: Db = prisma,
-): Promise<FoodSettings> {
+async function ownSettings(userId: string, db: Db): Promise<FoodSettings> {
   const row = await db.userModule.findUnique({
     where: { userId_key: { userId, key: 'FOOD' } },
     select: { settings: true },
   });
   return readFoodSettings(row?.settings);
+}
+
+/** Préférences de l'utilisateur. À deux, ce qui règle le planning est commun (celui de l'hôte). */
+export async function getFoodSettings(
+  userId: string,
+  db: Db = prisma,
+): Promise<FoodSettings> {
+  const owner = await foodOwner(userId, db);
+  const own = await ownSettings(userId, db);
+  if (owner === userId) return own;
+  const { people, slots, groceryBudget } = await ownSettings(owner, db);
+  return { ...own, people, slots, groceryBudget };
+}
+
+/** Pour cuisiner : à deux, les régimes, allergies et refus de chacun s'additionnent. */
+export async function getCookingSettings(
+  userId: string,
+): Promise<FoodSettings> {
+  const [settings, duo] = await Promise.all([
+    getFoodSettings(userId),
+    getDuo(userId),
+  ]);
+  return duo
+    ? mergeTastes(settings, await ownSettings(duo.partnerId, prisma))
+    : settings;
 }
 
 export type ActiveMealPlan = {
@@ -42,7 +66,7 @@ export async function getActiveMealPlan(
   db: Db = prisma,
 ): Promise<ActiveMealPlan | null> {
   const plan = await db.mealPlan.findFirst({
-    where: { userId, active: true },
+    where: { userId: await foodOwner(userId, db), active: true },
     orderBy: { createdAt: 'desc' },
     select: { id: true, weekStart: true, meals: true, instruction: true },
   });
@@ -66,22 +90,22 @@ export async function updateMeals(
   userId: string,
   change: (meals: Meal[]) => Meal[],
   shopping?: { people: number },
+  /** Transaction déjà ouverte, s'il y en a une. */
+  within?: Prisma.TransactionClient,
 ): Promise<ActiveMealPlan | null> {
-  return prisma.$transaction(
-    async (tx) => {
-      await lockFor(tx, 'meals', userId);
-      const plan = await getActiveMealPlan(userId, tx);
-      if (!plan) return null;
-      const next = { ...plan, meals: change(plan.meals) };
-      await tx.mealPlan.update({
-        where: { id: plan.id },
-        data: { meals: next.meals },
-      });
-      if (shopping) await syncPlanShopping(userId, next, shopping.people, tx);
-      return next;
-    },
-    { timeout: 15_000 },
-  );
+  const run = async (tx: Prisma.TransactionClient) => {
+    await lockFor(tx, 'meals', await foodOwner(userId, tx));
+    const plan = await getActiveMealPlan(userId, tx);
+    if (!plan) return null;
+    const next = { ...plan, meals: change(plan.meals) };
+    await tx.mealPlan.update({
+      where: { id: plan.id },
+      data: { meals: next.meals },
+    });
+    if (shopping) await syncPlanShopping(userId, next, shopping.people, tx);
+    return next;
+  };
+  return within ? run(within) : prisma.$transaction(run, { timeout: 15_000 });
 }
 
 /**
@@ -89,11 +113,12 @@ export async function updateMeals(
  * (quantités additionnées, nombre de personnes) ; les articles déjà notés « je l'ai » sont exclus.
  */
 export async function syncPlanShopping(
-  userId: string,
+  forUser: string,
   plan: ActiveMealPlan,
   people: number,
   db: Db = prisma,
 ) {
+  const userId = await foodOwner(forUser, db);
   const have = await db.shoppingListItem.findMany({
     where: { userId, have: true },
     select: { name: true },
@@ -133,7 +158,7 @@ export type ShoppingView = {
 
 export async function getShopping(userId: string): Promise<ShoppingView[]> {
   return prisma.shoppingListItem.findMany({
-    where: { userId },
+    where: { userId: await foodOwner(userId) },
     orderBy: [{ aisle: 'asc' }, { name: 'asc' }],
     select: {
       id: true,

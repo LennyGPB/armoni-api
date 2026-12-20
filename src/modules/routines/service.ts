@@ -14,6 +14,7 @@ import { suggestAdjustment, type Adjustment } from './adjust.js';
 import {
   dayStatuses,
   isDueToday,
+  isPaused,
   regularity,
   streakInfo,
   type DayStatus,
@@ -30,7 +31,13 @@ import type {
 type Tx = Prisma.TransactionClient;
 
 const pausesSchema = z
-  .array(z.object({ from: z.string(), to: z.string().nullable() }))
+  .array(
+    z.object({
+      from: z.string(),
+      to: z.string().nullable(),
+      trip: z.string().optional(),
+    }),
+  )
   .catch([]);
 
 export function readPauses(value: unknown): Pause[] {
@@ -50,6 +57,8 @@ export type HabitView = {
   status: HabitStatusKey;
   /** Premier jour suivi (avant, une coche ne compterait pas). */
   startDay: LocalDay;
+  /** En pause pour un voyage : dernier jour de la pause (elle reprend seule ensuite). */
+  pausedUntil: LocalDay | null;
   dueToday: boolean;
   doneToday: boolean;
   streak: StreakInfo;
@@ -121,6 +130,10 @@ function toView(
     aspiration: habit.aspiration,
     status: habit.status,
     startDay: history.startDay,
+    pausedUntil: active
+      ? (history.pauses.find((p) => p.to !== null && isPaused(today, [p]))
+          ?.to ?? null)
+      : null,
     dueToday: active && isDueToday(history, today),
     doneToday: history.checks.has(today),
     streak: streakInfo(history, today),
@@ -278,10 +291,78 @@ export function nextPauses(
   const yesterday = shiftDay(today, -1);
   // Reprise le jour même de la pause : la pause n'a pas eu lieu.
   return pauses.flatMap((pause) =>
-    pause.to !== null
+    !isPaused(today, [pause])
       ? [pause]
       : yesterday < pause.from
         ? []
         : [{ ...pause, to: yesterday }],
   );
+}
+
+/** Habitudes actives mises en pause le temps d'un voyage (elles reprennent seules au retour). */
+export async function pauseForTrip(
+  userId: string,
+  trip: { id: string; from: LocalDay; to: LocalDay },
+  db: Tx,
+): Promise<void> {
+  const habits = await db.habit.findMany({
+    where: { userId, status: 'ACTIVE' },
+    select: { id: true, pauses: true },
+  });
+  for (const habit of habits)
+    await db.habit.update({
+      where: { id: habit.id },
+      data: {
+        pauses: [
+          ...readPauses(habit.pauses).filter((p) => p.trip !== trip.id),
+          { from: trip.from, to: trip.to, trip: trip.id },
+        ],
+      },
+    });
+}
+
+/**
+ * Voyage déplacé (`dates`) ou annulé (null) : sa pause suit. Les jours déjà passés en pause le
+ * restent, pour ne jamais casser une série après coup.
+ */
+export function moveTripPause(
+  pauses: Pause[],
+  trip: string,
+  dates: { from: LocalDay; to: LocalDay } | null,
+  today: LocalDay,
+): Pause[] {
+  return pauses.flatMap((pause) => {
+    if (pause.trip !== trip || pause.to === null || pause.to < today)
+      return [pause];
+    const started = pause.from < today;
+    if (dates && dates.to >= today)
+      return [
+        {
+          ...pause,
+          from: started && pause.from < dates.from ? pause.from : dates.from,
+          to: dates.to,
+        },
+      ];
+    return started ? [{ ...pause, to: shiftDay(today, -1) }] : [];
+  });
+}
+
+export async function syncTripPauses(
+  userId: string,
+  trip: string,
+  dates: { from: LocalDay; to: LocalDay } | null,
+  today: LocalDay,
+): Promise<void> {
+  const habits = await prisma.habit.findMany({
+    where: { userId },
+    select: { id: true, pauses: true },
+  });
+  for (const habit of habits) {
+    const pauses = readPauses(habit.pauses);
+    if (!pauses.some((p) => p.trip === trip)) continue;
+    await prisma.habit.update({
+      where: { id: habit.id },
+      data: { pauses: moveTripPause(pauses, trip, dates, today) },
+    });
+  }
 }
