@@ -48,6 +48,8 @@ export type HabitView = {
   targetMinutes: number | null;
   aspiration: string | null;
   status: HabitStatusKey;
+  /** Premier jour suivi (avant, une coche ne compterait pas). */
+  startDay: LocalDay;
   dueToday: boolean;
   doneToday: boolean;
   streak: StreakInfo;
@@ -118,6 +120,7 @@ function toView(
     targetMinutes: habit.targetMinutes,
     aspiration: habit.aspiration,
     status: habit.status,
+    startDay: history.startDay,
     dueToday: active && isDueToday(history, today),
     doneToday: history.checks.has(today),
     streak: streakInfo(history, today),
