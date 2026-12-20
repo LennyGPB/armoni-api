@@ -202,7 +202,7 @@ export class CardsViews {
     const clock = await getUserClock(userId);
     const modules = await prisma.userModule.findMany({
       where: { userId, enabled: true },
-      orderBy: { position: 'asc' },
+      orderBy: [{ position: 'asc' }, { key: 'asc' }],
       select: { key: true },
     });
     const cards = await Promise.all(
