@@ -271,6 +271,11 @@ export class DumpService {
       throw error;
     }
 
+    for (const after of new Set(prepared.map(({ tool }) => tool.after)))
+      await after?.(moduleContext).catch(() =>
+        this.logger.warn('suite du dump impossible'),
+      );
+
     return {
       count: items.length + prepared.length,
       profileUpdates: accepted.length,

@@ -40,6 +40,8 @@ const METRIC_HELP: Record<QuestMetric, string> = {
   CHECKINS: 'evening check-ins',
   ACTIVE_DAYS: 'days with at least one useful action',
   NO_SPEND_WEEKEND: 'a weekend without spending',
+  CALM_DAYS: 'days with a moment for their mind (mood, gratitude or breathing)',
+  NIGHTS: 'nights of sleep noted',
 };
 
 export const REVIEW_RULES = `You write the weekly review of FLUID, a "second brain" app. You get facts computed by the app about the week that just ended.

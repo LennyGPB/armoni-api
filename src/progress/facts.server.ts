@@ -38,6 +38,57 @@ export async function collectXpFacts(input: {
   const onOrBefore = (day: LocalDay) =>
     day <= today && (from === null || day >= from);
 
+  // Tables récentes : lues seulement si le module a déjà servi.
+  const used = new Set(
+    (
+      await prisma.userModule.findMany({
+        where: { userId },
+        select: { key: true },
+      })
+    ).map((module) => module.key),
+  );
+  const instants = fromInstant ? { gte: fromInstant } : { not: null };
+  const [moods, gratitudes, breaths, nights, cares, outings] =
+    await Promise.all([
+      used.has('MENTAL')
+        ? prisma.moodLog.findMany({
+            where: { userId, date: dayRange },
+            select: { date: true },
+          })
+        : [],
+      used.has('MENTAL')
+        ? prisma.gratitude.findMany({
+            where: { userId, date: dayRange },
+            distinct: ['date'],
+            select: { date: true },
+          })
+        : [],
+      used.has('MENTAL')
+        ? prisma.breathSession.findMany({
+            where: { userId, date: dayRange },
+            select: { id: true, date: true },
+          })
+        : [],
+      used.has('SLEEP')
+        ? prisma.sleepLog.findMany({
+            where: { userId, date: dayRange },
+            select: { id: true, date: true },
+          })
+        : [],
+      used.has('PETS')
+        ? prisma.petCare.findMany({
+            where: { pet: { userId }, doneAt: instants },
+            select: { id: true, doneAt: true },
+          })
+        : [],
+      used.has('COUPLE')
+        ? prisma.coupleWish.findMany({
+            where: { userId, kind: 'outing', doneAt: instants },
+            select: { id: true, doneAt: true, text: true },
+          })
+        : [],
+    ]);
+
   const [
     briefs,
     checkins,
@@ -228,6 +279,55 @@ export async function collectXpFacts(input: {
         key: book.id,
         day: localDay(book.finishedAt, timeZone),
         label: book.book.title,
+      });
+
+  for (const { date } of moods) {
+    const day = dbDateToDay(date);
+    push({
+      source: 'MENTAL',
+      key: `mood:${day}`,
+      day,
+      aligned: isAligned('MENTAL', aspirations),
+    });
+  }
+  for (const { date } of gratitudes) {
+    const day = dbDateToDay(date);
+    push({
+      source: 'MENTAL',
+      key: `thanks:${day}`,
+      day,
+      aligned: isAligned('MENTAL', aspirations),
+    });
+  }
+  for (const breath of breaths)
+    push({
+      source: 'MENTAL',
+      key: breath.id,
+      day: dbDateToDay(breath.date),
+      aligned: isAligned('MENTAL', aspirations),
+    });
+  for (const night of nights)
+    push({
+      source: 'SLEEP',
+      key: night.id,
+      day: dbDateToDay(night.date),
+      aligned: isAligned('SLEEP', aspirations),
+    });
+  for (const care of cares)
+    if (care.doneAt)
+      push({
+        source: 'PETS',
+        key: care.id,
+        day: localDay(care.doneAt, timeZone),
+      });
+  for (const outing of outings)
+    if (outing.doneAt)
+      push({
+        source: 'COUPLE',
+        key: outing.id,
+        day: localDay(outing.doneAt, timeZone),
+        aligned: isAligned('COUPLE', aspirations),
+        label: outing.text,
       });
 
   const expenseDays: ExpenseDay[] = expenses.map((e) => ({

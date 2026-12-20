@@ -6,6 +6,10 @@ import * as progress from '../actions/progress.js';
 import * as review from '../actions/review.js';
 import * as tasks from '../actions/tasks.js';
 import * as budget from '../modules/budget/actions.js';
+import * as couple from '../modules/couple/actions.js';
+import * as mental from '../modules/mental/actions.js';
+import * as pets from '../modules/pets/actions.js';
+import * as sleep from '../modules/sleep/actions.js';
 import * as food from '../modules/food/actions.js';
 import * as reading from '../modules/reading/actions.js';
 import * as readingSearch from '../modules/reading/search-action.js';
@@ -37,6 +41,10 @@ export const RPC_ACTIONS: Record<
     routines,
     sport,
     travel,
+    mental,
+    sleep,
+    pets,
+    couple,
   }).map(([namespace, exports]) => [
     namespace,
     Object.fromEntries(
@@ -49,6 +57,7 @@ export const RPC_ACTIONS: Record<
 
 /** Actions qui appellent l'IA : plafond plus strict. */
 export const AI_ACTIONS = new Set([
+  'couple.suggestOutingsAction',
   'food.generatePlanAction',
   'food.swapMeal',
   'food.tonightIdeasAction',

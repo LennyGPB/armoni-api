@@ -8,6 +8,7 @@ import {
   readRoutinesSettings,
   type ModuleKey,
 } from '../modules/registry.js';
+import { moduleSettings } from '../modules/owner.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   aspirationsStepSchema,
@@ -130,6 +131,10 @@ export class ProfileService {
     const settings = JSON.parse(
       JSON.stringify(parsed.data),
     ) as Prisma.InputJsonObject;
+    // Réglage propre au Sommeil (« caler mon brief »), absent des réponses : gardé.
+    const align =
+      key === 'SLEEP' ? (await moduleSettings(userId, key)).align : undefined;
+    if (typeof align === 'boolean') Object.assign(settings, { align });
     await this.prisma.userModule.upsert({
       where: { userId_key: { userId, key } },
       create: { userId, key, enabled: true, settings },

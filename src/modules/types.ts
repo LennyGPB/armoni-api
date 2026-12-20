@@ -27,6 +27,8 @@ export type ModuleDumpTool<A extends ModuleAction> = {
     ctx: DumpExecuteContext,
     action: A,
   ) => Promise<void>;
+  /** Après la transaction : suites calculées à partir de ce qui vient d'être écrit. */
+  after?: (ctx: ModuleContext) => Promise<void>;
 };
 
 export type ModuleDumpTools = {

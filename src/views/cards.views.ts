@@ -4,6 +4,10 @@ import { Controller, Get } from '@nestjs/common';
 import { CurrentUserId } from '../common/current-user.decorator.js';
 import { getUserClock, type UserClock } from '../daily/clock.js';
 import type { ModuleKey } from '../modules/keys.js';
+import { getCouple } from '../modules/couple/service.js';
+import { getMental } from '../modules/mental/service.js';
+import { getPets } from '../modules/pets/service.js';
+import { getSleep } from '../modules/sleep/service.js';
 import { savingsProgress } from '../modules/budget/savings.js';
 import { getWeekEnvelope } from '../modules/budget/service.js';
 import { getFoodOverview } from '../modules/food/service.js';
@@ -136,6 +140,56 @@ const CARDS: Record<
             preparation: Math.round(trip.preparation * 100),
           }
         : null,
+    };
+  },
+  async MENTAL(_userId, clock) {
+    const m = await getMental(clock);
+    return {
+      mood: m.mood,
+      busy: m.busy,
+      breathed: m.breathedToday,
+      gratitudes: m.gratitudes.length,
+    };
+  },
+  async SLEEP(_userId, clock) {
+    const s = await getSleep(clock);
+    return {
+      last: s.last
+        ? { durationMin: s.last.durationMin, quality: s.last.quality }
+        : null,
+      averageMin: s.averageMin,
+      goalMin: s.goalMin,
+    };
+  },
+  async PETS(userId, clock) {
+    const pets = await getPets(userId, clock.today);
+    const next = pets
+      .flatMap((pet) =>
+        pet.upcoming.map((care) => ({ ...care, pet: pet.name })),
+      )
+      .sort((a, b) => a.inDays - b.inDays)[0];
+    return {
+      names: pets.map((pet) => pet.name),
+      mealsLeft: pets.reduce((n, p) => n + p.mealsPerDay - p.fed.length, 0),
+      next: next
+        ? {
+            pet: next.pet,
+            kind: next.kind,
+            title: next.title,
+            inDays: next.inDays,
+          }
+        : null,
+    };
+  },
+  async COUPLE(userId, clock) {
+    const c = await getCouple(userId, clock.today);
+    const date = c.dates[0];
+    const outing = c.planned[0];
+    return {
+      partner: c.partner,
+      date: date ? { title: date.title, inDays: date.inDays } : null,
+      outing: outing ? { text: outing.text, inDays: outing.inDays } : null,
+      wishes: c.outings.length + c.gifts.length,
     };
   },
 };

@@ -17,6 +17,15 @@ import { enrichSportActions } from './sport/dump/enrich.js';
 import { sportDumpTools } from './sport/dump/execute.js';
 import { enrichTravelActions } from './travel/dump/enrich.js';
 import { travelDumpTools } from './travel/dump/execute.js';
+import { mentalBriefSection } from './mental/brief.js';
+import { mentalDumpTools } from './mental/dump/execute.js';
+import { sleepBriefSection } from './sleep/brief.js';
+import { sleepDumpTools } from './sleep/dump/execute.js';
+import { petsBriefSection } from './pets/brief.js';
+import { petsDumpTools } from './pets/dump/execute.js';
+import { coupleBriefSection } from './couple/brief.js';
+import { coupleDumpTools } from './couple/dump/execute.js';
+import { enrichPetsActions } from './pets/dump/enrich.js';
 import type { ModuleDumpTool, ModuleServerDefinition } from './types.js';
 
 /**
@@ -59,6 +68,27 @@ export const MODULE_SERVER: Partial<Record<ModuleKey, ModuleServerDefinition>> =
       dumpTools: travelDumpTools,
       enrichDump: enrichTravelActions,
       briefSection: travelBriefSection,
+    },
+    MENTAL: {
+      key: 'MENTAL',
+      dumpTools: mentalDumpTools,
+      briefSection: mentalBriefSection,
+    },
+    SLEEP: {
+      key: 'SLEEP',
+      dumpTools: sleepDumpTools,
+      briefSection: sleepBriefSection,
+    },
+    PETS: {
+      key: 'PETS',
+      dumpTools: petsDumpTools,
+      enrichDump: enrichPetsActions,
+      briefSection: petsBriefSection,
+    },
+    COUPLE: {
+      key: 'COUPLE',
+      dumpTools: coupleDumpTools,
+      briefSection: coupleBriefSection,
     },
   };
 

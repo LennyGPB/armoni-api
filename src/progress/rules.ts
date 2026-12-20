@@ -17,6 +17,10 @@ export const XP_SOURCES = [
   'TRIP',
   'QUEST',
   'REVIEW',
+  'MENTAL',
+  'SLEEP',
+  'PETS',
+  'COUPLE',
 ] as const;
 export type XpSourceKey = (typeof XP_SOURCES)[number];
 
@@ -45,6 +49,11 @@ export const XP_RULES: Record<XpSourceKey, Rule> = {
   QUEST: { xp: 0, dailyCap: 3, action: false },
   // Revue hebdo faite : un geste (jour actif), une fois par semaine.
   REVIEW: { xp: 30, dailyCap: 1, action: true },
+  // Humeur, gratitude ou respiration ; une nuit notée ; un soin fait ; une sortie à deux.
+  MENTAL: { xp: 5, dailyCap: 2, action: true },
+  SLEEP: { xp: 5, dailyCap: 1, action: true },
+  PETS: { xp: 15, dailyCap: 2, action: true },
+  COUPLE: { xp: 20, dailyCap: 1, action: true },
 };
 
 /** Multiplicateur selon la série globale des jours précédents : x1,5 après 7 jours, x2 après 30. */
@@ -70,6 +79,9 @@ export const ASPIRATION_LINKS: Partial<Record<XpSourceKey, readonly string[]>> =
     MEAL_COOKED: ['healthier', 'balanced'],
     TASK_DONE: ['organized', 'disciplined', 'entrepreneur'],
     CHECKIN: ['serene', 'balanced'],
+    MENTAL: ['serene', 'balanced', 'confident'],
+    SLEEP: ['healthier', 'balanced', 'focused'],
+    COUPLE: ['sociable', 'balanced'],
   };
 
 export function isAligned(

@@ -14,6 +14,8 @@ import {
 } from '../modules/routines/streak.js';
 import { getWeek } from '../modules/sport/service.js';
 import { buildWeek } from '../modules/sport/week.js';
+import { getDates } from '../modules/couple/service.js';
+import { getDueCares } from '../modules/pets/service.js';
 import { getTrips } from '../modules/travel/service.js';
 import { prisma } from '../prisma/client.js';
 import { syncProgress } from '../progress/service.js';
@@ -41,21 +43,32 @@ export class RemindersViews {
       ).map((module) => module.key),
     );
     const list = Array.from({ length: DAYS }, (_, i) => shiftDay(today, i));
-    const [checkin, habits, sport, meals, trips, progress, tasks] =
-      await Promise.all([
-        prisma.checkin.findUnique({
-          where: { userId_date: { userId, date: dayToDbDate(today) } },
-          select: { id: true },
-        }),
-        modules.has('ROUTINES')
-          ? getHabitViews(userId, today, timeZone, { calendarDays: 1 })
-          : [],
-        modules.has('SPORT') ? getWeek(userId, today) : null,
-        modules.has('FOOD') ? getActiveMealPlan(userId) : null,
-        modules.has('TRAVEL') ? getTrips(userId, today) : [],
-        syncProgress(userId),
-        Promise.all(list.map((day) => getDayTasks(userId, day, timeZone))),
-      ]);
+    const [
+      checkin,
+      habits,
+      sport,
+      meals,
+      trips,
+      cares,
+      dates,
+      progress,
+      tasks,
+    ] = await Promise.all([
+      prisma.checkin.findUnique({
+        where: { userId_date: { userId, date: dayToDbDate(today) } },
+        select: { id: true },
+      }),
+      modules.has('ROUTINES')
+        ? getHabitViews(userId, today, timeZone, { calendarDays: 1 })
+        : [],
+      modules.has('SPORT') ? getWeek(userId, today) : null,
+      modules.has('FOOD') ? getActiveMealPlan(userId) : null,
+      modules.has('TRAVEL') ? getTrips(userId, today) : [],
+      modules.has('PETS') ? getDueCares(userId, today, DAYS) : [],
+      modules.has('COUPLE') ? getDates(userId, today) : [],
+      syncProgress(userId),
+      Promise.all(list.map((day) => getDayTasks(userId, day, timeZone))),
+    ]);
 
     // La semaine en cours tient compte des séances faites ou décalées ; la suivante est la semaine type.
     const nextWeek = buildWeek(
@@ -90,6 +103,14 @@ export class RemindersViews {
             : null;
         return {
           day,
+          // Un simple « il y a un soin » : ni l'animal ni la raison sur l'écran verrouillé.
+          care: cares.some((care) => care.day === day),
+          /** Date importante dans 3 jours, ou ce jour-là. */
+          coupleDate: dates.some((date) => date.next === day)
+            ? 'today'
+            : dates.some((date) => date.next === shiftDay(day, 3))
+              ? 'soon'
+              : null,
           tasks: tasks[index].filter((task) => task.status === 'TODO').length,
           habits: habits.filter((habit) =>
             index === 0

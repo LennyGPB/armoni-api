@@ -26,6 +26,22 @@ import {
   TRAVEL_TOOL_NAMES,
   travelArgsSchemas,
 } from '../modules/travel/dump/definitions.js';
+import {
+  MENTAL_TOOL_NAMES,
+  mentalArgsSchemas,
+} from '../modules/mental/dump/definitions.js';
+import {
+  SLEEP_TOOL_NAMES,
+  sleepArgsSchemas,
+} from '../modules/sleep/dump/definitions.js';
+import {
+  PETS_TOOL_NAMES,
+  petsArgsSchemas,
+} from '../modules/pets/dump/definitions.js';
+import {
+  COUPLE_TOOL_NAMES,
+  coupleArgsSchemas,
+} from '../modules/couple/dump/definitions.js';
 import type { ModuleKey } from '../modules/keys.js';
 
 import { isValidLocalDate, LOCAL_TIME_RE } from './dates.js';
@@ -54,6 +70,13 @@ export const TOOL_NAMES = [
   'saveTripIdea',
   'addBooking',
   'addTripMoment',
+  'logMood',
+  'addGratitude',
+  'logSleep',
+  'addPetCare',
+  'logPetWeight',
+  'saveCoupleWish',
+  'addImportantDate',
   'suggestProfileUpdate',
 ] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -103,6 +126,13 @@ export const TOOL_META: Record<
   saveTripIdea: { itemType: null, module: 'TRAVEL' },
   addBooking: { itemType: null, module: 'TRAVEL' },
   addTripMoment: { itemType: null, module: 'TRAVEL' },
+  logMood: { itemType: null, module: 'MENTAL' },
+  addGratitude: { itemType: null, module: 'MENTAL' },
+  logSleep: { itemType: null, module: 'SLEEP' },
+  addPetCare: { itemType: null, module: 'PETS' },
+  logPetWeight: { itemType: null, module: 'PETS' },
+  saveCoupleWish: { itemType: null, module: 'COUPLE' },
+  addImportantDate: { itemType: null, module: 'COUPLE' },
   suggestProfileUpdate: { itemType: null, module: null },
 };
 
@@ -179,6 +209,14 @@ export const actionArgsSchemas = {
   saveTripIdea: travelArgsSchemas.saveTripIdea,
   addBooking: travelArgsSchemas.addBooking,
   addTripMoment: travelArgsSchemas.addTripMoment,
+  // Mental, Sommeil, Animaux, Couple : définitions dans src/modules/<module>/dump.
+  logMood: mentalArgsSchemas.logMood,
+  addGratitude: mentalArgsSchemas.addGratitude,
+  logSleep: sleepArgsSchemas.logSleep,
+  addPetCare: petsArgsSchemas.addPetCare,
+  logPetWeight: petsArgsSchemas.logPetWeight,
+  saveCoupleWish: coupleArgsSchemas.saveCoupleWish,
+  addImportantDate: coupleArgsSchemas.addImportantDate,
   suggestProfileUpdate: z
     .object({
       field: z.enum(PROFILE_FIELDS),
@@ -302,6 +340,41 @@ export const proposedActionSchema = z
     }),
     z.object({
       ...actionBase,
+      tool: z.literal('logMood'),
+      args: actionArgsSchemas.logMood,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('addGratitude'),
+      args: actionArgsSchemas.addGratitude,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('logSleep'),
+      args: actionArgsSchemas.logSleep,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('addPetCare'),
+      args: actionArgsSchemas.addPetCare,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('logPetWeight'),
+      args: actionArgsSchemas.logPetWeight,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('saveCoupleWish'),
+      args: actionArgsSchemas.saveCoupleWish,
+    }),
+    z.object({
+      ...actionBase,
+      tool: z.literal('addImportantDate'),
+      args: actionArgsSchemas.addImportantDate,
+    }),
+    z.object({
+      ...actionBase,
       tool: z.literal('suggestProfileUpdate'),
       args: actionArgsSchemas.suggestProfileUpdate,
     }),
@@ -326,6 +399,10 @@ export const MODULE_TOOL_NAMES: readonly ToolName[] = [
   ...BUDGET_TOOL_NAMES,
   ...FOOD_TOOL_NAMES,
   ...TRAVEL_TOOL_NAMES,
+  ...MENTAL_TOOL_NAMES,
+  ...SLEEP_TOOL_NAMES,
+  ...PETS_TOOL_NAMES,
+  ...COUPLE_TOOL_NAMES,
 ];
 export type ModuleToolName =
   | (typeof READING_TOOL_NAMES)[number]
@@ -333,7 +410,11 @@ export type ModuleToolName =
   | (typeof SPORT_TOOL_NAMES)[number]
   | (typeof BUDGET_TOOL_NAMES)[number]
   | (typeof FOOD_TOOL_NAMES)[number]
-  | (typeof TRAVEL_TOOL_NAMES)[number];
+  | (typeof TRAVEL_TOOL_NAMES)[number]
+  | (typeof MENTAL_TOOL_NAMES)[number]
+  | (typeof SLEEP_TOOL_NAMES)[number]
+  | (typeof PETS_TOOL_NAMES)[number]
+  | (typeof COUPLE_TOOL_NAMES)[number];
 export type ModuleAction = Extract<ProposedAction, { tool: ModuleToolName }>;
 
 /** Actions converties en `Item` par le cœur du dump. */

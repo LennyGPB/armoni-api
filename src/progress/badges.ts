@@ -27,10 +27,24 @@ export type BadgeIcon =
   | 'star'
   | 'smile'
   | 'spark'
-  | 'list';
+  | 'list'
+  | 'breath'
+  | 'moon'
+  | 'paw'
+  | 'heart';
 
 export type BadgeTone =
-  'accent' | 'read' | 'food' | 'trip' | 'sport' | 'routine' | 'budget';
+  | 'accent'
+  | 'read'
+  | 'food'
+  | 'trip'
+  | 'sport'
+  | 'routine'
+  | 'budget'
+  | 'mental'
+  | 'sleep'
+  | 'pets'
+  | 'couple';
 
 type BadgeDef = {
   key: string;
@@ -127,6 +141,34 @@ export const BADGES = [
     tone: 'trip',
     target: 1,
     value: count('TRIP'),
+  },
+  {
+    key: 'calm20',
+    icon: 'breath',
+    tone: 'mental',
+    target: 20,
+    value: count('MENTAL'),
+  },
+  {
+    key: 'nights14',
+    icon: 'moon',
+    tone: 'sleep',
+    target: 14,
+    value: count('SLEEP'),
+  },
+  {
+    key: 'petCare5',
+    icon: 'paw',
+    tone: 'pets',
+    target: 5,
+    value: count('PETS'),
+  },
+  {
+    key: 'outings5',
+    icon: 'heart',
+    tone: 'couple',
+    target: 5,
+    value: count('COUPLE'),
   },
   {
     key: 'thirtyCheckins',

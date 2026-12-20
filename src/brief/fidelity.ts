@@ -106,10 +106,16 @@ const TIME =
 const QUOTED = /«\s*([^»]+?)\s*»|“([^”]+)”|"([^"]+)"/g;
 
 function checkText(text: string, facts: BriefFacts, issues: FidelityIssue[]) {
-  const times = new Set(
-    facts.tasks.flatMap((task) => (task.time ? [task.time] : [])),
-  );
   const strings = factStrings(facts);
+  // Heures des tâches, et celles écrites dans les faits des modules (réservation, nuit, soin).
+  const times = new Set([
+    ...facts.tasks.flatMap((task) => (task.time ? [task.time] : [])),
+    ...strings.flatMap((value) =>
+      [...value.matchAll(TIME)].map(
+        (m) => `${(m[1] ?? m[3]).padStart(2, '0')}:${m[2] ?? '00'}`,
+      ),
+    ),
+  ]);
 
   // Horaires (14:30, 14h30, 9h).
   for (const match of text.matchAll(TIME)) {

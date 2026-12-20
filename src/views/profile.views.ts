@@ -84,7 +84,11 @@ export class ProfileViews {
           key,
           enabled: row?.enabled ?? false,
           answers:
-            key !== 'ROUTINES' && isAnswers(row?.settings) ? row.settings : {},
+            key !== 'ROUTINES' && isAnswers(row?.settings)
+              ? Object.fromEntries(
+                  Object.entries(row.settings).filter(([id]) => id !== 'align'),
+                )
+              : {},
         };
       }),
       suggestions: user.profileSuggestions.flatMap((s) => {

@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { BrainViews } from './brain.views.js';
 import { BudgetViews } from './budget.views.js';
 import { CardsViews } from './cards.views.js';
+import { LifeViews } from './life.views.js';
 import { FoodViews } from './food.views.js';
 import { ProfileViews } from './profile.views.js';
 import { ProgressViews } from './progress.views.js';
@@ -23,6 +24,7 @@ import { TravelViews } from './travel.views.js';
     SportViews,
     FoodViews,
     TravelViews,
+    LifeViews,
     ReviewViews,
     BrainViews,
     ProgressViews,

@@ -40,6 +40,8 @@ const METRIC_HELP: Record<QuestMetric, string> = {
   ACTIVE_DAYS: 'number of days with at least one useful action',
   NO_SPEND_WEEKEND:
     'zero expense this weekend (optionally in one category: food = restaurants & cafés, leisure = outings, shopping)',
+  CALM_DAYS: 'days with a moment for their mind (mood, gratitude or breathing)',
+  NIGHTS: 'nights of sleep noted',
 };
 
 /**

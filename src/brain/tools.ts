@@ -119,7 +119,7 @@ export function buildBrainTools(
   return {
     search: tool({
       description:
-        "Search EVERYTHING the user stored (dumps, notes, book quotes and thoughts, tasks, expenses, meals, workouts, habits, trips, trip moments, bookings, briefs, check-ins, books). Search by meaning: pass several terms (synonyms, related words, places, names, both French and English, singular), e.g. for 'mon voyage au Japon' → ['japon','japan','kyoto','tokyo','osaka']. Leave terms empty to get the latest items of the given kinds.",
+        "Search EVERYTHING the user stored (dumps, notes, book quotes and thoughts, tasks, expenses, meals, workouts, habits, trips, trip moments, bookings, briefs, check-ins, books, moods, gratitude notes, nights of sleep, pets and their care, couple wishes and dates). Search by meaning: pass several terms (synonyms, related words, places, names, both French and English, singular), e.g. for 'mon voyage au Japon' → ['japon','japan','kyoto','tokyo','osaka']. Leave terms empty to get the latest items of the given kinds.",
       inputSchema: z.object({
         terms: z.array(z.string()).max(10),
         kinds: z.array(z.enum(DOC_KINDS)).nullable().optional(),

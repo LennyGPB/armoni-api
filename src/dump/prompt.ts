@@ -26,6 +26,9 @@ Choosing the tool
 - A quote from a book, or a thought about a book → saveBookNote (QUOTE for the book's words, THOUGHT for the user's own idea). If the user both quotes and comments ("la peur tue l'esprit, j'adore"), the quote is the content of a QUOTE note.
 - A book to add to their list or library ("ajoute Sapiens à ma liste", "je veux lire X") → addBookToList. Do not also call addBookToList for a book they are reading or finished: logReading is enough, the server handles the library.
 - A place to visit → saveTripIdea.
+- How the user feels today → logMood; something they are thankful for → addGratitude. A night of sleep ("couché 1h, levé 7h30, mal dormi") → ONE logSleep with everything said about it.
+- Care for an animal (vet, vaccine, deworming), planned or done → addPetCare, never createTask. An animal's weight → logPetWeight.
+- What the user's partner would like, or an outing as a couple → saveCoupleWish. The partner's birthday or the couple's anniversary → addImportantDate.
 
 Dates
 - Never compute a calendar date yourself: the server does it from the user's calendar. Fill the \`when\` object with what the user literally said and leave the other fields null.

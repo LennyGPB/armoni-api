@@ -35,6 +35,17 @@ export const SUMMARY_KEYS = [
   'addBooking',
   'addBookingDate',
   'addTripMoment',
+  'logMood',
+  'addGratitude',
+  'logSleep',
+  'logSleepHours',
+  'logSleepOnly',
+  'addPetCare',
+  'addPetCareDone',
+  'logPetWeight',
+  'saveCoupleWish',
+  'saveCoupleWishDate',
+  'addImportantDate',
   'updateFoodDiet',
   'updateFoodAvoid',
   'updateFoodDislike',
@@ -119,6 +130,57 @@ export function summarizeAction(
         : t('addBooking', { title: action.args.title });
     case 'addTripMoment':
       return t('addTripMoment', { text: truncate(action.args.text) });
+    case 'logMood':
+      return t('logMood', { mood: String(action.args.mood) });
+    case 'addGratitude':
+      return t('addGratitude', { text: truncate(action.args.text) });
+    case 'logSleep': {
+      const { bedTime, wakeTime, durationMin } = action.args;
+      const quality = String(action.args.quality ?? 0);
+      if (bedTime && wakeTime)
+        return t('logSleep', { bedTime, wakeTime, quality });
+      if (durationMin)
+        return t('logSleepHours', {
+          duration: `${Math.floor(durationMin / 60)} h${durationMin % 60 ? ` ${String(durationMin % 60).padStart(2, '0')}` : ''}`,
+          quality,
+        });
+      return t('logSleepOnly', { quality });
+    }
+    case 'addPetCare': {
+      const { pet, title, date, time, done } = action.args;
+      const what = {
+        pet,
+        kind: title ? 'titled' : action.args.kind,
+        title: title ?? '',
+      };
+      if (done) return t('addPetCareDone', what);
+      const day = formatDate(date, locale);
+      return `${t('addPetCare', what)} · ${
+        time
+          ? t('whenDateTime', { date: day, time })
+          : t('whenDate', { date: day })
+      }`;
+    }
+    case 'logPetWeight':
+      return t('logPetWeight', {
+        pet: action.args.pet,
+        weight: new Intl.NumberFormat(locale).format(action.args.kg),
+      });
+    case 'saveCoupleWish':
+      return action.args.plannedOn
+        ? t('saveCoupleWishDate', {
+            text: truncate(action.args.text),
+            date: formatDate(action.args.plannedOn, locale),
+          })
+        : t('saveCoupleWish', {
+            text: truncate(action.args.text),
+            kind: action.args.kind,
+          });
+    case 'addImportantDate':
+      return t('addImportantDate', {
+        title: action.args.title,
+        date: formatDate(action.args.date, locale),
+      });
     case 'updateFoodProfile':
       if (action.args.diet)
         return t('updateFoodDiet', { value: action.args.diet });

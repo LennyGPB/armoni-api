@@ -7,6 +7,8 @@ import { isTimeZone } from '../common/locale.js';
 const TIME_ZONE_COOKIE = 'tz';
 import { PROFILE_FIELDS } from '../dump/schemas.js';
 import { auth } from '../rpc/next.js';
+import { isEnabled } from '../modules/owner.js';
+import { setAligned } from '../modules/sleep/service.js';
 import { prisma } from '../prisma/client.js';
 import { PREFERENCE_COOKIE_MAX_AGE } from '../rpc/next.js';
 import { applyProfileSuggestion } from '../profile/apply.js';
@@ -160,6 +162,8 @@ export async function updateDailyTimes(
     create: { userId: id, ...parsed.data },
     update: parsed.data,
   });
+  // Réglées à la main : le Sommeil ne les change plus tout seul.
+  if (await isEnabled(id, 'SLEEP')) await setAligned(id, false);
   revalidatePath('/');
   return done();
 }

@@ -272,5 +272,78 @@ export const EN_LABELS = {
         },
       },
     },
+    MENTAL: {
+      name: 'Mental (mood, gratitude, breathing)',
+      questions: {
+        goal: {
+          short: 'wants',
+          options: {
+            lessStress: 'Less stress',
+            betterMood: 'A better mood',
+            moreEnergy: 'More energy',
+            stepBack: 'To step back',
+          },
+        },
+      },
+    },
+    SLEEP: {
+      name: 'Sleep',
+      questions: {
+        hours: { short: 'hours needed', options: {} },
+        disturbs: {
+          short: 'what disturbs it',
+          options: {
+            screens: 'Screens',
+            coffee: 'Coffee',
+            stress: 'Stress',
+            lateMeal: 'Late dinners',
+            alcohol: 'Alcohol',
+          },
+        },
+      },
+    },
+    PETS: {
+      name: 'Pets',
+      questions: {
+        species: {
+          short: 'animal',
+          options: {
+            dog: 'Dog',
+            cat: 'Cat',
+            rabbit: 'Rabbit',
+            bird: 'Bird',
+            fish: 'Fish',
+            other: 'Other',
+          },
+        },
+        petName: { short: 'name', options: {} },
+      },
+    },
+    COUPLE: {
+      name: 'Couple',
+      questions: {
+        partner: { short: 'partner', options: {} },
+        likes: {
+          short: 'they like',
+          options: {
+            restaurant: 'Restaurants',
+            nature: 'Nature',
+            culture: 'Culture',
+            games: 'Games',
+            cosy: 'Cosy evenings',
+            sport: 'Moving',
+          },
+        },
+        outingBudget: {
+          short: 'outing budget',
+          options: {
+            free: 'Free',
+            lt30: 'Under 30',
+            '30to80': '30 to 80',
+            gt80: 'Over 80',
+          },
+        },
+      },
+    },
   },
 } as const;

@@ -26,6 +26,23 @@ import {
   travelToolInputSchemas,
 } from '../modules/travel/dump/definitions.js';
 
+import {
+  MENTAL_TOOL_DESCRIPTIONS,
+  mentalToolInputSchemas,
+} from '../modules/mental/dump/definitions.js';
+import {
+  SLEEP_TOOL_DESCRIPTIONS,
+  sleepToolInputSchemas,
+} from '../modules/sleep/dump/definitions.js';
+import {
+  PETS_TOOL_DESCRIPTIONS,
+  petsToolInputSchemas,
+} from '../modules/pets/dump/definitions.js';
+import {
+  COUPLE_TOOL_DESCRIPTIONS,
+  coupleToolInputSchemas,
+} from '../modules/couple/dump/definitions.js';
+
 import { MODULE_KEYS } from '../modules/keys.js';
 
 import { dateRefSchema } from './dates.js';
@@ -99,6 +116,13 @@ export const dumpToolInputSchemas = {
   saveTripIdea: travelToolInputSchemas.saveTripIdea,
   addBooking: travelToolInputSchemas.addBooking,
   addTripMoment: travelToolInputSchemas.addTripMoment,
+  logMood: mentalToolInputSchemas.logMood,
+  addGratitude: mentalToolInputSchemas.addGratitude,
+  logSleep: sleepToolInputSchemas.logSleep,
+  addPetCare: petsToolInputSchemas.addPetCare,
+  logPetWeight: petsToolInputSchemas.logPetWeight,
+  saveCoupleWish: coupleToolInputSchemas.saveCoupleWish,
+  addImportantDate: coupleToolInputSchemas.addImportantDate,
   suggestProfileUpdate: z.object({
     field: z
       .enum(PROFILE_FIELDS)
@@ -142,6 +166,13 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   saveTripIdea: TRAVEL_TOOL_DESCRIPTIONS.saveTripIdea,
   addBooking: TRAVEL_TOOL_DESCRIPTIONS.addBooking,
   addTripMoment: TRAVEL_TOOL_DESCRIPTIONS.addTripMoment,
+  logMood: MENTAL_TOOL_DESCRIPTIONS.logMood,
+  addGratitude: MENTAL_TOOL_DESCRIPTIONS.addGratitude,
+  logSleep: SLEEP_TOOL_DESCRIPTIONS.logSleep,
+  addPetCare: PETS_TOOL_DESCRIPTIONS.addPetCare,
+  logPetWeight: PETS_TOOL_DESCRIPTIONS.logPetWeight,
+  saveCoupleWish: COUPLE_TOOL_DESCRIPTIONS.saveCoupleWish,
+  addImportantDate: COUPLE_TOOL_DESCRIPTIONS.addImportantDate,
   suggestProfileUpdate:
     "Propose a lasting change to the user's profile when they state something durable about themselves that differs from or adds to their profile (new job, new life goal, new passion, new daily rhythm). Never for one-off events or moods. The user confirms before anything changes.",
 };
@@ -216,6 +247,34 @@ const ALL_TOOLS = {
     description: DESCRIPTIONS.addTripMoment,
     inputSchema: dumpToolInputSchemas.addTripMoment,
   }),
+  logMood: tool({
+    description: DESCRIPTIONS.logMood,
+    inputSchema: dumpToolInputSchemas.logMood,
+  }),
+  addGratitude: tool({
+    description: DESCRIPTIONS.addGratitude,
+    inputSchema: dumpToolInputSchemas.addGratitude,
+  }),
+  logSleep: tool({
+    description: DESCRIPTIONS.logSleep,
+    inputSchema: dumpToolInputSchemas.logSleep,
+  }),
+  addPetCare: tool({
+    description: DESCRIPTIONS.addPetCare,
+    inputSchema: dumpToolInputSchemas.addPetCare,
+  }),
+  logPetWeight: tool({
+    description: DESCRIPTIONS.logPetWeight,
+    inputSchema: dumpToolInputSchemas.logPetWeight,
+  }),
+  saveCoupleWish: tool({
+    description: DESCRIPTIONS.saveCoupleWish,
+    inputSchema: dumpToolInputSchemas.saveCoupleWish,
+  }),
+  addImportantDate: tool({
+    description: DESCRIPTIONS.addImportantDate,
+    inputSchema: dumpToolInputSchemas.addImportantDate,
+  }),
   suggestProfileUpdate: tool({
     description: DESCRIPTIONS.suggestProfileUpdate,
     inputSchema: dumpToolInputSchemas.suggestProfileUpdate,
@@ -253,6 +312,6 @@ export const suggestModuleInputSchema = z.object({
 
 export const SUGGEST_MODULE_TOOL = tool({
   description:
-    'Part of the message belongs to a module the user has turned OFF (READING books, FOOD meals and groceries, TRAVEL trips, SPORT workouts, ROUTINES habits, BUDGET spending and savings). Call once per module concerned. The user will be offered to turn it on.',
+    'Part of the message belongs to a module the user has turned OFF (READING books, FOOD meals and groceries, TRAVEL trips, SPORT workouts, ROUTINES habits, BUDGET spending and savings, MENTAL mood and gratitude, SLEEP nights, PETS animal care, COUPLE partner wishes and important dates). Call once per module concerned. The user will be offered to turn it on.',
   inputSchema: suggestModuleInputSchema,
 });

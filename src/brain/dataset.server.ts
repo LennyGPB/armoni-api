@@ -5,6 +5,7 @@ import type { UserClock } from '../daily/clock.js';
 import { dbDateToDay, localDay, localTime, shiftDay } from '../daily/day.js';
 import { prisma } from '../prisma/client.js';
 import { syncProgress } from '../progress/service.js';
+import { lifeDocs } from './life-docs.server.js';
 import { getMainCurrency } from '../modules/budget/service.js';
 import { mealsSchema } from '../modules/food/types.js';
 import { isModuleKey } from '../modules/keys.js';
@@ -381,6 +382,14 @@ export async function loadBrainDataset(
       day: dbDateToDay(c.date),
       href: '/briefs',
     });
+
+  docs.push(
+    ...(await lifeDocs(
+      userId,
+      today,
+      modules.map((m) => m.key),
+    )),
+  );
 
   for (const book of userBooks)
     docs.push({

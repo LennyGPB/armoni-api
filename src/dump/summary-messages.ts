@@ -55,6 +55,24 @@ export const SUMMARY_MESSAGES = {
     addBooking: 'Réservation : {title}',
     addBookingDate: 'Réservation : {title}, {date}',
     addTripMoment: 'Moment fort : {text}',
+    logMood:
+      '{mood, select, 1 {Humeur : très dure} 2 {Humeur : pas terrible} 3 {Humeur : moyenne} 4 {Humeur : bien} other {Humeur : super}}',
+    addGratitude: 'Merci pour : {text}',
+    logSleep:
+      'Nuit : {bedTime} → {wakeTime}{quality, select, 1 {, mal dormi} 2 {, moyen} 3 {, bien dormi} other {}}',
+    logSleepHours:
+      'Nuit : {duration}{quality, select, 1 {, mal dormi} 2 {, moyen} 3 {, bien dormi} other {}}',
+    logSleepOnly:
+      '{quality, select, 1 {Nuit : mal dormi} 2 {Nuit : moyenne} other {Nuit : bien dormi}}',
+    addPetCare:
+      '{pet} : {kind, select, titled {{title}} vaccine {vaccin} vet {vétérinaire} deworm {vermifuge} flea {antipuces} grooming {toilettage} other {soin}}',
+    addPetCareDone:
+      '{pet}, fait : {kind, select, titled {{title}} vaccine {vaccin} vet {vétérinaire} deworm {vermifuge} flea {antipuces} grooming {toilettage} other {soin}}',
+    logPetWeight: '{pet} : {weight} kg',
+    saveCoupleWish:
+      '{kind, select, gift {Idée cadeau} other {Envie à deux}} : {text}',
+    saveCoupleWishDate: 'À deux : {text}, {date}',
+    addImportantDate: 'À ne pas oublier : {title}, {date}',
   },
   en: {
     createTask: 'To do: {title}',
@@ -111,5 +129,23 @@ export const SUMMARY_MESSAGES = {
     addBooking: 'Booking: {title}',
     addBookingDate: 'Booking: {title}, {date}',
     addTripMoment: 'Highlight: {text}',
+    logMood:
+      '{mood, select, 1 {Mood: very hard} 2 {Mood: low} 3 {Mood: so-so} 4 {Mood: good} other {Mood: great}}',
+    addGratitude: 'Thankful for: {text}',
+    logSleep:
+      'Night: {bedTime} → {wakeTime}{quality, select, 1 {, slept badly} 2 {, average} 3 {, slept well} other {}}',
+    logSleepHours:
+      'Night: {duration}{quality, select, 1 {, slept badly} 2 {, average} 3 {, slept well} other {}}',
+    logSleepOnly:
+      '{quality, select, 1 {Night: slept badly} 2 {Night: average} other {Night: slept well}}',
+    addPetCare:
+      '{pet}: {kind, select, titled {{title}} vaccine {vaccine} vet {vet} deworm {deworming} flea {flea treatment} grooming {grooming} other {care}}',
+    addPetCareDone:
+      '{pet}, done: {kind, select, titled {{title}} vaccine {vaccine} vet {vet} deworm {deworming} flea {flea treatment} grooming {grooming} other {care}}',
+    logPetWeight: '{pet}: {weight} kg',
+    saveCoupleWish:
+      '{kind, select, gift {Gift idea} other {To do together}}: {text}',
+    saveCoupleWishDate: 'Together: {text}, {date}',
+    addImportantDate: 'To remember: {title}, {date}',
   },
 } as const;

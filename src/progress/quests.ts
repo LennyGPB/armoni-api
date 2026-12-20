@@ -19,6 +19,8 @@ export const QUEST_METRICS = [
   'CHECKINS',
   'ACTIVE_DAYS',
   'NO_SPEND_WEEKEND',
+  'CALM_DAYS',
+  'NIGHTS',
 ] as const;
 export type QuestMetric = (typeof QUEST_METRICS)[number];
 
@@ -92,6 +94,22 @@ export const METRICS: Record<QuestMetric, MetricDef> = {
     starter: 1,
     max: 1,
     perUnit: 60,
+  },
+  CALM_DAYS: {
+    module: 'MENTAL',
+    source: 'MENTAL',
+    distinctDays: true,
+    starter: 3,
+    max: 7,
+    perUnit: 10,
+  },
+  NIGHTS: {
+    module: 'SLEEP',
+    source: 'SLEEP',
+    distinctDays: true,
+    starter: 4,
+    max: 7,
+    perUnit: 10,
   },
 };
 

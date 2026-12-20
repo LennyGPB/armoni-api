@@ -6,6 +6,8 @@ import {
 } from '../common/locale.js';
 import type { DumpUserContext } from '../dump/run.js';
 import { defaultCurrency, readBudgetCurrency } from '../modules/registry.js';
+import { localDay } from '../daily/day.js';
+import { hardDayReason } from '../daily/hard-day.js';
 import { prisma } from '../prisma/client.js';
 import type { ToneKey } from '../profile/options.js';
 import { formatUserContext } from './user-context.js';
@@ -19,6 +21,12 @@ export type UserContext = DumpUserContext & {
   timeZone: string;
   tone: ToneKey;
 };
+
+const GENTLE = {
+  mood: '- Right now: a hard day for them. Whatever the preferred tone, be gentle: no pressure, no jokes about it, smaller steps. Do not mention that you know unless they bring it up.',
+  sleep:
+    '- Right now: a bad night. Whatever the preferred tone, be gentle: lighter suggestions, no pressure.',
+} as const;
 
 export async function getUserContext(
   userId: string,
@@ -70,12 +78,18 @@ export async function getUserContext(
         : module,
     ),
   });
+  // Jour difficile : le ton s'adoucit partout. Un échec ici ne doit rien bloquer.
+  const hard = await hardDayReason(
+    userId,
+    localDay(new Date(), timeZone),
+    enabledModules,
+  ).catch(() => null);
   const budget = user.modules.find(
     (module) => module.key === 'BUDGET',
   )?.settings;
 
   return {
-    profileText,
+    profileText: hard ? `${profileText}\n${GENTLE[hard]}` : profileText,
     enabledModules,
     defaultCurrency:
       readBudgetCurrency(budget) ?? defaultCurrency(locale, timeZone),

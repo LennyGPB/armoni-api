@@ -24,6 +24,11 @@ export const DOC_KINDS = [
   'checkin',
   'book',
   'reading',
+  'mood',
+  'gratitude',
+  'sleep',
+  'pet',
+  'couple',
 ] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 

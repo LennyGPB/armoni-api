@@ -14,6 +14,10 @@ import { normalizeSportCall } from '../modules/sport/dump/definitions.js';
 import { normalizeBudgetCall } from '../modules/budget/dump/definitions.js';
 import { normalizeFoodCall } from '../modules/food/dump/definitions.js';
 import { normalizeTravelCall } from '../modules/travel/dump/definitions.js';
+import { normalizeMentalCall } from '../modules/mental/dump/definitions.js';
+import { normalizeSleepCall } from '../modules/sleep/dump/definitions.js';
+import { normalizePetsCall } from '../modules/pets/dump/definitions.js';
+import { normalizeCoupleCall } from '../modules/couple/dump/definitions.js';
 
 import { summarizeAction, type SummaryTranslate } from './summary.js';
 import { dumpToolInputSchemas } from './tools.js';
@@ -191,6 +195,58 @@ function toCandidate(
     case 'addTripMoment': {
       // Module Voyage : normalisation dans src/modules/travel/dump/definitions.ts.
       const normalized = normalizeTravelCall(call.toolName, call.input, {
+        now,
+        timeZone,
+      });
+      return normalized
+        ? ({
+            ...base,
+            tool: normalized.tool,
+            args: normalized.args,
+          } as ProposedActionInput)
+        : null;
+    }
+    case 'logMood':
+    case 'addGratitude': {
+      const normalized = normalizeMentalCall(call.toolName, call.input);
+      return normalized
+        ? ({
+            ...base,
+            tool: normalized.tool,
+            args: normalized.args,
+          } as ProposedActionInput)
+        : null;
+    }
+    case 'logSleep': {
+      const normalized = normalizeSleepCall(call.toolName, call.input, {
+        now,
+        timeZone,
+      });
+      return normalized
+        ? ({
+            ...base,
+            tool: normalized.tool,
+            args: normalized.args,
+          } as ProposedActionInput)
+        : null;
+    }
+    case 'addPetCare':
+    case 'logPetWeight': {
+      const normalized = normalizePetsCall(call.toolName, call.input, {
+        now,
+        timeZone,
+      });
+      return normalized
+        ? ({
+            ...base,
+            tool: normalized.tool,
+            args: normalized.args,
+          } as ProposedActionInput)
+        : null;
+    }
+    case 'saveCoupleWish':
+    case 'addImportantDate': {
+      const normalized = normalizeCoupleCall(call.toolName, call.input, {
         now,
         timeZone,
       });

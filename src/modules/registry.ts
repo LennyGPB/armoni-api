@@ -14,6 +14,10 @@ export const MODULE_KEYS = [
   'SPORT',
   'ROUTINES',
   'BUDGET',
+  'MENTAL',
+  'SLEEP',
+  'PETS',
+  'COUPLE',
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
@@ -175,6 +179,58 @@ export const MODULES: Record<ModuleKey, ModuleDefinition> = {
       { id: 'savingsGoal', kind: 'goal' },
     ],
     screens: [['currency', 'watch'], ['savingsGoal']],
+  },
+  MENTAL: {
+    key: 'MENTAL',
+    onboardingQuestions: [
+      {
+        id: 'goal',
+        kind: 'multi',
+        options: ['lessStress', 'betterMood', 'moreEnergy', 'stepBack'],
+      },
+    ],
+    screens: [['goal']],
+  },
+  SLEEP: {
+    key: 'SLEEP',
+    onboardingQuestions: [
+      { id: 'hours', kind: 'number', min: 5, max: 10 },
+      {
+        id: 'disturbs',
+        kind: 'multi',
+        options: ['screens', 'coffee', 'stress', 'lateMeal', 'alcohol'],
+      },
+    ],
+    screens: [['hours', 'disturbs']],
+  },
+  PETS: {
+    key: 'PETS',
+    onboardingQuestions: [
+      {
+        id: 'species',
+        kind: 'single',
+        options: ['dog', 'cat', 'rabbit', 'bird', 'fish', 'other'],
+      },
+      { id: 'petName', kind: 'text', maxLength: 40 },
+    ],
+    screens: [['species', 'petName']],
+  },
+  COUPLE: {
+    key: 'COUPLE',
+    onboardingQuestions: [
+      { id: 'partner', kind: 'text', maxLength: 40 },
+      {
+        id: 'likes',
+        kind: 'multi',
+        options: ['restaurant', 'nature', 'culture', 'games', 'cosy', 'sport'],
+      },
+      {
+        id: 'outingBudget',
+        kind: 'single',
+        options: ['free', 'lt30', '30to80', 'gt80'],
+      },
+    ],
+    screens: [['partner', 'likes'], ['outingBudget']],
   },
 };
 

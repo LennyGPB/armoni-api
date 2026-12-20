@@ -75,6 +75,13 @@ model User {
   quests              Quest[]
   brainConversations  BrainConversation[]
   weeklyReviews       WeeklyReview[]
+  moodLogs            MoodLog[]
+  gratitudes          Gratitude[]
+  breathSessions      BreathSession[]
+  sleepLogs           SleepLog[]
+  pets                Pet[]
+  importantDates      ImportantDate[]
+  coupleWishes        CoupleWish[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -99,6 +106,7 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Session {
@@ -109,6 +117,8 @@ model Session {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model VerificationToken {
@@ -128,6 +138,10 @@ enum ModuleKey {
   SPORT
   ROUTINES
   BUDGET
+  MENTAL
+  SLEEP
+  PETS
+  COUPLE
 }
 
 enum ItemType {
@@ -314,6 +328,8 @@ enum AiCallKind {
   BRAIN
   /// Revue hebdo : texte de la semaine, intentions.
   WEEKLY_REVIEW
+  /// Idées de sorties à deux.
+  COUPLE
 }
 
 /// Un appel au modèle : coût, tokens, latence. Tous les usages de l'IA passent par ici.
@@ -1018,6 +1034,11 @@ enum XpSource {
   TRIP
   QUEST
   REVIEW
+  /// Humeur, gratitude ou respiration du jour.
+  MENTAL
+  SLEEP
+  PETS
+  COUPLE
 }
 
 /// Un gain d'XP, tracé : sa source et l'action d'origine (unique par source → pas de doublon).
@@ -1173,4 +1194,170 @@ model WeeklyReview {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, weekStart])
+}
+
+// ─── Mental : humeur, gratitude, respiration ────────────────
+
+/// Humeur d'un jour (la dernière saisie remplace la précédente).
+model MoodLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  /// De 1 (difficile) à 5 (super).
+  mood      Int
+  /// Ce qui a pesé ou aidé : work, people, rest, body, money, love.
+  tags      String[]
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model Gratitude {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  text      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+model BreathSession {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  seconds   Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+}
+
+// ─── Sommeil ────────────────────────────────────────────────
+
+/// Une nuit, rangée au jour du réveil.
+model SleepLog {
+  id          String   @id @default(cuid())
+  userId      String
+  date        DateTime @db.Date
+  /// Heures locales « HH:mm » ; null : pas dites (« mal dormi » tout court).
+  bedTime     String?
+  wakeTime    String?
+  durationMin Int?
+  /// 1 mal dormi, 2 moyen, 3 bien dormi.
+  quality     Int?
+  /// Ce qui s'est passé la veille au soir : coffee, screens, alcohol, lateMeal, stress.
+  factors     String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+// ─── Animaux ────────────────────────────────────────────────
+
+model Pet {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  /// dog, cat, rabbit, bird, fish, other.
+  species     String
+  birthDate   DateTime? @db.Date
+  mealsPerDay Int       @default(2)
+  createdAt   DateTime  @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meals   PetMeal[]
+  weights PetWeight[]
+  cares   PetCare[]
+
+  @@index([userId])
+}
+
+/// Repas donné : une ligne par repas du jour.
+model PetMeal {
+  id        String   @id @default(cuid())
+  petId     String
+  date      DateTime @db.Date
+  slot      Int
+  createdAt DateTime @default(now())
+
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@unique([petId, date, slot])
+}
+
+model PetWeight {
+  id    String   @id @default(cuid())
+  petId String
+  date  DateTime @db.Date
+  grams Int
+
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@unique([petId, date])
+}
+
+/// Soin prévu ou fait. Un soin qui revient crée le suivant quand il est fait.
+model PetCare {
+  id           String    @id @default(cuid())
+  petId        String
+  /// vaccine, vet, deworm, flea, grooming, other.
+  kind         String
+  title        String?
+  date         DateTime  @db.Date
+  time         String?
+  repeatMonths Int?
+  doneAt       DateTime?
+  /// Soin suivant créé en cochant celui-ci (retiré si on décoche).
+  nextId       String?
+  createdAt    DateTime  @default(now())
+
+  pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@index([petId, date])
+}
+
+// ─── Couple ─────────────────────────────────────────────────
+
+model ImportantDate {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  /// anniversary, birthday, other.
+  kind      String
+  date      DateTime @db.Date
+  yearly    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Envie notée au fil de l'eau, ou idée de sortie gardée.
+model CoupleWish {
+  id        String    @id @default(cuid())
+  userId    String
+  text      String
+  detail    String?
+  /// outing (à faire ensemble) ou gift (à offrir).
+  kind      String
+  /// Sortie prévue ce jour-là.
+  plannedOn DateTime? @db.Date
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, doneAt])
 }
