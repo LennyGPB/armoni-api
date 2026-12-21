@@ -85,6 +85,7 @@ model User {
   ownedHousehold      Household?           @relation("HouseholdOwner")
   joinedHousehold     Household?           @relation("HouseholdMember")
   linkAnswers         LinkAnswer[]
+  premium             PremiumAccess?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1400,4 +1401,18 @@ model LinkAnswer {
 
   @@unique([userId, kind, key])
   @@index([userId, date])
+}
+
+// ─── Abonnement ──────────────────────────────────────────────
+
+/// Armoni Premium : dernière réponse de RevenueCat, qui fait foi (src/premium).
+model PremiumAccess {
+  userId    String    @id
+  active    Boolean
+  /// Null : pas de date de fin (accès offert).
+  expiresAt DateTime?
+  productId String?
+  syncedAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

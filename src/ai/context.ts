@@ -11,6 +11,7 @@ import { hardDayReason } from '../daily/hard-day.js';
 import { prisma } from '../prisma/client.js';
 import type { ToneKey } from '../profile/options.js';
 import { formatUserContext } from './user-context.js';
+import { openModules } from '../premium/access.js';
 
 /**
  * Contexte utilisateur injecté dans les prompts (miroir de fluid-web/src/lib/ai/context.ts) :
@@ -64,7 +65,7 @@ export async function getUserContext(
     rhythm: user.profile?.rhythm,
     tone,
     // Habitudes (module Routines) : la table `Habit` fait foi.
-    modules: user.modules.map((module) =>
+    modules: (await openModules(userId, user.modules)).map((module) =>
       module.key === 'ROUTINES'
         ? {
             ...module,

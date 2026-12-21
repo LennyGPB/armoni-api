@@ -19,6 +19,7 @@ import { getDueCares } from '../modules/pets/service.js';
 import { getTrips } from '../modules/travel/service.js';
 import { prisma } from '../prisma/client.js';
 import { syncProgress } from '../progress/service.js';
+import { openModules } from '../premium/access.js';
 
 const DAYS = 7;
 /** Voyages gardés en avance : leur rappel reste utile même sans rouvrir l'app. */
@@ -36,10 +37,13 @@ export class RemindersViews {
     const { today, timeZone } = clock;
     const modules = new Set(
       (
-        await prisma.userModule.findMany({
-          where: { userId, enabled: true },
-          select: { key: true },
-        })
+        await openModules(
+          userId,
+          prisma.userModule.findMany({
+            where: { userId, enabled: true },
+            select: { key: true },
+          }),
+        )
       ).map((module) => module.key),
     );
     const list = Array.from({ length: DAYS }, (_, i) => shiftDay(today, i));

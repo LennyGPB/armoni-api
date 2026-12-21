@@ -41,6 +41,7 @@ import {
 import { XP_RULES, type XpSourceKey } from './rules.js';
 import { globalStreak, type GlobalStreak } from './streak.js';
 import { isAccentKey, type AccentKey } from './themes.js';
+import { openModules } from '../premium/access.js';
 
 /** Fenêtre des synchronisations courantes (le rattrapage complet n'a lieu qu'une fois). */
 const WINDOW_DAYS = 35;
@@ -159,10 +160,13 @@ export const syncProgress = inFlight(
         where: { userId },
         select: { aspirations: true },
       }),
-      prisma.userModule.findMany({
-        where: { userId, enabled: true },
-        select: { key: true },
-      }),
+      openModules(
+        userId,
+        prisma.userModule.findMany({
+          where: { userId, enabled: true },
+          select: { key: true },
+        }),
+      ),
       prisma.userProgress.findUnique({ where: { userId } }),
     ]);
     const aspirations = profile?.aspirations ?? [];

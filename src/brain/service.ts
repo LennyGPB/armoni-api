@@ -5,14 +5,26 @@ import { dayBounds } from '../daily/day.js';
 import { prisma } from '../prisma/client.js';
 
 import type { BrainSource, ProposedInstruction } from './tools.js';
+import { getAccess } from '../premium/access.js';
+import { FREE_BRAIN_DAILY_LIMIT } from '../premium/plan.js';
+import { env } from '../config/env.js';
 
-/** Questions par jour (local) : limite raisonnable, base du futur freemium. */
-export const BRAIN_DAILY_LIMIT = 40;
+/** Questions par jour (local). Abonné : seul reste le plafond d'appels IA (sécurité, voir ai/budget). */
+export async function brainLimit(userId: string): Promise<number> {
+  const { premium } = await getAccess(userId);
+  return premium ? env().AI_USER_DAILY_LIMIT : FREE_BRAIN_DAILY_LIMIT;
+}
 
 export async function questionsToday(clock: UserClock): Promise<number> {
   const { start } = dayBounds(clock.today, clock.timeZone);
   return prisma.aiCall.count({
-    where: { userId: clock.userId, kind: 'BRAIN', createdAt: { gte: start } },
+    where: {
+      userId: clock.userId,
+      kind: 'BRAIN',
+      createdAt: { gte: start },
+      // Une question restée sans réponse ne se décompte pas.
+      error: null,
+    },
   });
 }
 

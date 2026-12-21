@@ -6,7 +6,7 @@ import { CurrentUserId } from '../common/current-user.decorator.js';
 import { loadBrainDataset } from '../brain/dataset.server.js';
 import type { BrainDoc, DocKind } from '../brain/dataset.js';
 import {
-  BRAIN_DAILY_LIMIT,
+  brainLimit,
   getConversation,
   listConversations,
   questionsToday,
@@ -30,15 +30,16 @@ export class BrainViews {
   @Get('brain')
   async page(@CurrentUserId() userId: string) {
     const clock = await getUserClock(userId);
-    const [ds, used, conversations] = await Promise.all([
+    const [ds, used, limit, conversations] = await Promise.all([
       loadBrainDataset(clock),
       questionsToday(clock),
+      brainLimit(userId),
       listConversations(userId),
     ]);
     const hour = Number(localTime(new Date(), clock.timeZone).slice(0, 2));
     return {
       suggestions: suggestionsFor(ds, hour).slice(0, 3),
-      remaining: Math.max(0, BRAIN_DAILY_LIMIT - used),
+      remaining: Math.max(0, limit - used),
       conversations: conversations.map((c) => ({
         id: c.id,
         title: c.title,
@@ -63,7 +64,10 @@ export class BrainViews {
       getUserClock(userId),
     ]);
     if (!conversation) throw new NotFoundException('not_found');
-    const used = await questionsToday(clock);
+    const [used, limit] = await Promise.all([
+      questionsToday(clock),
+      brainLimit(userId),
+    ]);
     return {
       id: conversation.id,
       title: conversation.title,
@@ -74,7 +78,7 @@ export class BrainViews {
         sources: m.sources,
         actions: m.actions,
       })),
-      remaining: Math.max(0, BRAIN_DAILY_LIMIT - used),
+      remaining: Math.max(0, limit - used),
     };
   }
 

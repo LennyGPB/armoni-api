@@ -23,6 +23,7 @@ import { getWeek } from '../modules/sport/service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 import { answerId, pickLink, type DayLink, type LinkFacts } from './link.js';
+import { openModules } from '../premium/access.js';
 
 const TASK = {
   fr: { gift: 'Cadeau : {gift}', find: 'Trouver un cadeau : {title}' },
@@ -111,10 +112,13 @@ export class LinkService {
         orderBy: { createdAt: 'desc' },
         take: 200,
       }),
-      this.prisma.userModule.findMany({
-        where: { userId, enabled: true },
-        select: { key: true },
-      }),
+      openModules(
+        userId,
+        this.prisma.userModule.findMany({
+          where: { userId, enabled: true },
+          select: { key: true },
+        }),
+      ),
     ]);
     if (answers.some((a) => dbDateToDay(a.date) === today)) return null;
     const on = new Set<string>(modules.map((m) => m.key));

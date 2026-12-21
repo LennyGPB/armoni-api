@@ -16,6 +16,8 @@ import { ViewsModule } from './views/views.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MeController } from './me/me.controller.js';
 import { OnboardingModule } from './onboarding/onboarding.module.js';
+import { PremiumController } from './premium/premium.controller.js';
+import { PremiumInterceptor } from './premium/premium.interceptor.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -36,11 +38,17 @@ import { PrismaModule } from './prisma/prisma.module.js';
     RpcModule,
     ViewsModule,
   ],
-  controllers: [MeController, HealthController, BooksController],
+  controllers: [
+    MeController,
+    HealthController,
+    BooksController,
+    PremiumController,
+  ],
   providers: [
     BooksService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: UserContextInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: PremiumInterceptor },
   ],
 })
 export class AppModule {}

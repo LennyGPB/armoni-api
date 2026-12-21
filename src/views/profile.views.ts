@@ -8,6 +8,7 @@ import { prisma } from '../prisma/client.js';
 import { IDENTITIES, isKnownOption, readRhythm } from '../profile/options.js';
 import { syncProgress } from '../progress/service.js';
 import { ACCENTS } from '../progress/themes.js';
+import { getAccess } from '../premium/access.js';
 
 type ModuleAnswers = Record<string, unknown>;
 
@@ -23,8 +24,9 @@ const isAnswers = (value: unknown): value is ModuleAnswers =>
 export class ProfileViews {
   @Get()
   async page(@CurrentUserId() userId: string) {
-    const [progress, user] = await Promise.all([
+    const [progress, access, user] = await Promise.all([
       syncProgress(userId),
+      getAccess(userId),
       prisma.user.findUniqueOrThrow({
         where: { id: userId },
         select: {
@@ -82,7 +84,7 @@ export class ProfileViews {
         const row = user.modules.find((module) => module.key === key);
         return {
           key,
-          enabled: row?.enabled ?? false,
+          enabled: (row?.enabled ?? false) && !access.locked.has(key),
           answers:
             key !== 'ROUTINES' && isAnswers(row?.settings)
               ? Object.fromEntries(

@@ -17,6 +17,7 @@ import { getWeek } from '../modules/sport/service.js';
 import { daysUntil } from '../modules/travel/status.js';
 import { getTrips, nextTrip } from '../modules/travel/service.js';
 import { prisma } from '../prisma/client.js';
+import { openModules } from '../premium/access.js';
 
 /**
  * Données des cartes de modules (accueil et onglet Modules), sans texte : l'app les formule.
@@ -201,11 +202,14 @@ export class CardsViews {
   @Get()
   async cards(@CurrentUserId() userId: string) {
     const clock = await getUserClock(userId);
-    const modules = await prisma.userModule.findMany({
-      where: { userId, enabled: true },
-      orderBy: [{ position: 'asc' }, { key: 'asc' }],
-      select: { key: true },
-    });
+    const modules = await openModules(
+      userId,
+      prisma.userModule.findMany({
+        where: { userId, enabled: true },
+        orderBy: [{ position: 'asc' }, { key: 'asc' }],
+        select: { key: true },
+      }),
+    );
     const cards = await Promise.all(
       modules.map(async ({ key }) => {
         try {

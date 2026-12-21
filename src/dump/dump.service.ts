@@ -31,11 +31,14 @@ import {
   isSuggestionAction,
   proposedActionSchema,
   proposedActionsSchema,
+  TOOL_META,
   type ItemAction,
   type ModuleAction,
   type ProposedAction,
   type SuggestionAction,
 } from './schemas.js';
+import { getAccess } from '../premium/access.js';
+import { premiumRequired } from '../premium/premium.interceptor.js';
 
 /**
  * Le dump (miroir de fluid-web/src/lib/actions/dump.ts) : l'IA PROPOSE (create),
@@ -75,6 +78,7 @@ export class DumpService {
       throw new HttpException('quota', HttpStatus.TOO_MANY_REQUESTS);
     }
     if (source.photo) {
+      if (!(await getAccess(userId)).premium) throw premiumRequired();
       const photos = await this.prisma.dump.count({
         where: {
           userId,
@@ -213,7 +217,14 @@ export class DumpService {
       (action): action is ItemAction =>
         !isSuggestionAction(action) && !isModuleAction(action),
     );
-    const moduleActions = parsed.data.filter(isModuleAction);
+    // Une note ne remplit jamais un module verrouillé.
+    const { locked } = await getAccess(userId);
+    const moduleActions = parsed.data
+      .filter(isModuleAction)
+      .filter((action) => {
+        const key = TOOL_META[action.tool].module;
+        return key === null || !locked.has(key);
+      });
     const accepted = parsed.data.filter(isSuggestionAction);
     // Une suggestion ne peut être acceptée que si elle appartient à ce dump et est encore en attente.
     const pendingIds = new Set(dump.suggestions.map((s) => s.id));

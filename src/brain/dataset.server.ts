@@ -14,6 +14,7 @@ import { readPauses } from '../modules/routines/service.js';
 import { getActivePlan } from '../modules/sport/service.js';
 
 import type { BrainDataset, BrainDoc } from './dataset.js';
+import { openModules } from '../premium/access.js';
 
 /** Historique chargé pour une question : large, mais borné (données personnelles). */
 const HISTORY_DAYS = 400;
@@ -56,10 +57,13 @@ export async function loadBrainDataset(
     briefs,
     progress,
   ] = await Promise.all([
-    prisma.userModule.findMany({
-      where: { userId, enabled: true },
-      select: { key: true },
-    }),
+    openModules(
+      userId,
+      prisma.userModule.findMany({
+        where: { userId, enabled: true },
+        select: { key: true },
+      }),
+    ),
     getMainCurrency(userId),
     prisma.dump.findMany({
       where: { userId, createdAt: { gte: since }, status: { not: 'FAILED' } },

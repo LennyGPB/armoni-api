@@ -25,6 +25,7 @@ import { getWeek } from '../modules/sport/service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LinkService } from './link.service.js';
 import { pendingReviewWeek } from '../review/service.js';
+import { openModules } from '../premium/access.js';
 
 /**
  * Accueil (miroir de fluid-web/src/app/(app)/page.tsx) : le programme du jour (rapide, sans IA)
@@ -95,11 +96,14 @@ export class HomeService {
   async today(userId: string) {
     const clock = await getUserClock(userId);
     const [modules, tasks, overdue, checkin, reviewWeek] = await Promise.all([
-      this.prisma.userModule.findMany({
-        where: { userId, enabled: true },
-        select: { key: true },
-        orderBy: [{ position: 'asc' }, { key: 'asc' }],
-      }),
+      openModules(
+        userId,
+        this.prisma.userModule.findMany({
+          where: { userId, enabled: true },
+          select: { key: true },
+          orderBy: [{ position: 'asc' }, { key: 'asc' }],
+        }),
+      ),
       getDayTasks(userId, clock.today, clock.timeZone),
       getOverdueTasks(userId, clock.today, clock.timeZone, 3),
       getCheckinData(clock),

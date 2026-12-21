@@ -8,6 +8,7 @@ import type { UserClock } from './clock.js';
 import { dayToDbDate, localInstant, shiftDay, type LocalDay } from './day.js';
 import type { BriefFacts } from './facts-schema.js';
 import { getDayTasks, getOverdueTasks } from './tasks.server.js';
+import { openModules } from '../premium/access.js';
 
 const answersSchema = z
   .object({ postponed: z.array(z.string()).optional() })
@@ -29,10 +30,13 @@ export async function collectBriefFacts(
       where: { userId_date: { userId, date: dayToDbDate(shiftDay(day, -1)) } },
       select: { mood: true, energy: true, answers: true },
     }),
-    prisma.userModule.findMany({
-      where: { userId, enabled: true },
-      select: { key: true },
-    }),
+    openModules(
+      userId,
+      prisma.userModule.findMany({
+        where: { userId, enabled: true },
+        select: { key: true },
+      }),
+    ),
     // Une progression en échec ne doit pas priver l'utilisateur de son brief.
     progressBriefFacts(userId).catch(() => null),
   ]);

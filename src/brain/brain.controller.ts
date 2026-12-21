@@ -21,11 +21,7 @@ import { localInstant } from '../daily/day.js';
 import { prisma } from '../prisma/client.js';
 import { loadBrainDataset } from './dataset.server.js';
 import { runBrain } from './run.js';
-import {
-  BRAIN_DAILY_LIMIT,
-  conversationTitle,
-  questionsToday,
-} from './service.js';
+import { brainLimit, conversationTitle, questionsToday } from './service.js';
 
 const askSchema = z.strictObject({
   conversationId: z.string().min(1).max(40).nullable(),
@@ -52,7 +48,11 @@ export class BrainController {
     @Body({ schema: askSchema }) body: z.infer<typeof askSchema>,
   ) {
     const clock = await getUserClock(userId);
-    if ((await questionsToday(clock)) >= BRAIN_DAILY_LIMIT)
+    const [used, limit] = await Promise.all([
+      questionsToday(clock),
+      brainLimit(userId),
+    ]);
+    if (used >= limit)
       throw new HttpException('quota', HttpStatus.TOO_MANY_REQUESTS);
 
     const conversation = body.conversationId

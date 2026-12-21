@@ -46,6 +46,10 @@ const schema = z.object({
   AI_GLOBAL_DAILY_LIMIT: z.coerce.number().int().positive().default(5000),
   /** Recherche de livres : Google Books si la clé est là, sinon Open Library. */
   GOOGLE_BOOKS_API_KEY: z.string().default(''),
+  /** Clé secrète RevenueCat (serveur uniquement). Vide : pas d'abonnement, tout est ouvert. */
+  REVENUECAT_SECRET_KEY: z.string().trim().default(''),
+  /** Valeur de l'en-tête Authorization envoyée par le webhook RevenueCat. */
+  REVENUECAT_WEBHOOK_SECRET: z.string().trim().default(''),
 });
 
 export type Env = z.infer<typeof schema>;

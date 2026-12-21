@@ -8,6 +8,7 @@ import { getWeek } from '../modules/sport/service.js';
 import { getFoodOverview } from '../modules/food/service.js';
 
 import { getDayTasks } from './tasks.server.js';
+import { openModules } from '../premium/access.js';
 
 export type CheckinData = { done: boolean; steps: CheckinStep[] };
 
@@ -19,10 +20,13 @@ export async function getCheckinData(clock: UserClock): Promise<CheckinData> {
       where: { userId_date: { userId, date: dayToDbDate(today) } },
       select: { id: true },
     }),
-    prisma.userModule.findMany({
-      where: { userId, enabled: true },
-      select: { key: true },
-    }),
+    openModules(
+      userId,
+      prisma.userModule.findMany({
+        where: { userId, enabled: true },
+        select: { key: true },
+      }),
+    ),
     prisma.userBook.findFirst({
       where: { userId, status: 'READING' },
       orderBy: { updatedAt: 'desc' },
