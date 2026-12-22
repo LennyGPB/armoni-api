@@ -1043,6 +1043,8 @@ enum XpSource {
   SLEEP
   PETS
   COUPLE
+  /// Premier abonnement Premium (une fois).
+  PREMIUM
 }
 
 /// Un gain d'XP, tracé : sa source et l'action d'origine (unique par source → pas de doublon).

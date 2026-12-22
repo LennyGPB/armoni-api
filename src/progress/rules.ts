@@ -21,6 +21,7 @@ export const XP_SOURCES = [
   'SLEEP',
   'PETS',
   'COUPLE',
+  'PREMIUM',
 ] as const;
 export type XpSourceKey = (typeof XP_SOURCES)[number];
 
@@ -54,6 +55,8 @@ export const XP_RULES: Record<XpSourceKey, Rule> = {
   SLEEP: { xp: 5, dailyCap: 1, action: true },
   PETS: { xp: 15, dailyCap: 2, action: true },
   COUPLE: { xp: 20, dailyCap: 1, action: true },
+  // Bienvenue dans Premium : une seule fois par compte, pas un geste du jour.
+  PREMIUM: { xp: 50, dailyCap: 1, action: false },
 };
 
 /** Multiplicateur selon la série globale des jours précédents : x1,5 après 7 jours, x2 après 30. */

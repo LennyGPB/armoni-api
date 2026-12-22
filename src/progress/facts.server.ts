@@ -90,6 +90,10 @@ export async function collectXpFacts(input: {
         : [],
     ]);
 
+  const premium = await prisma.premiumAccess.findUnique({
+    where: { userId },
+    select: { productId: true },
+  });
   const plansScope = await mealPlanScope(userId);
   const [
     briefs,
@@ -392,6 +396,11 @@ export async function collectXpFacts(input: {
         day: dbDateToDay(trip.startDate),
         label: trip.destination,
       });
+
+  // Premium : dès qu'un abonnement a existé (même échu depuis), une seule fois. Daté du jour où
+  // on le voit : une fois le gain posé, sa clé suffit à le garder.
+  if (premium?.productId)
+    push({ source: 'PREMIUM', key: 'premium', day: today });
 
   // Revue de la semaine terminée : le jour où elle a été faite.
   for (const review of reviews)
