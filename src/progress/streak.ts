@@ -13,6 +13,8 @@ export type GlobalStreak = {
   jokersLeft: number;
   /** Jokers utilisés ce mois-ci, par jour (affichage). */
   jokerDays: LocalDay[];
+  /** Dernier jour couvert par un joker (tous mois confondus). */
+  lastJoker: LocalDay | null;
   todayActive: boolean;
 };
 
@@ -30,12 +32,14 @@ export function globalStreak(
     best: 0,
     jokersLeft: JOKERS_PER_MONTH,
     jokerDays: [],
+    lastJoker: null,
     todayActive: active.has(today),
   };
   if (first === null) return empty;
 
   const used = new Map<string, number>();
   const jokerDays: LocalDay[] = [];
+  let lastJoker: LocalDay | null = null;
   let run = 0;
   let best = 0;
   for (let day = first; day <= today; day = shiftDay(day, 1)) {
@@ -46,6 +50,7 @@ export function globalStreak(
       const count = used.get(month) ?? 0;
       if (run > 0 && count < JOKERS_PER_MONTH) {
         used.set(month, count + 1);
+        lastJoker = day;
         if (month === monthOf(today)) jokerDays.push(day);
       } else {
         run = 0;
@@ -58,6 +63,7 @@ export function globalStreak(
     best,
     jokersLeft: Math.max(0, JOKERS_PER_MONTH - (used.get(monthOf(today)) ?? 0)),
     jokerDays,
+    lastJoker,
     todayActive: active.has(today),
   };
 }

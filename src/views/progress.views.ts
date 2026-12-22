@@ -76,6 +76,10 @@ export class ProgressViews {
         todayActive: streak.todayActive,
         jokersLeft: streak.jokersLeft,
         jokersPerMonth: JOKERS_PER_MONTH,
+        /** Hier, un joker a gardé la série. */
+        savedYesterday:
+          streak.current > 0 &&
+          streak.lastJoker === shiftDay(clock.today, -1),
         multiplier: streakMultiplier(streak.current),
       },
       badges,
